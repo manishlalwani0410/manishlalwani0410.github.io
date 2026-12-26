@@ -25,7 +25,8 @@
       <a href="#impact">Impact</a>
       <a href="#projects">Projects</a>
       <a href="#opensource">Open source</a>
-      <a href="#skills">Skills</a>
+        <a href="#skills">Skills</a>
+        <a href="#writing">Writing</a>
       <a href="#contact">Contact</a>
     </nav>
     <a class="status" href="#contact"><i aria-hidden="true"></i>Open to talk</a>
@@ -81,7 +82,7 @@
 
     <!-- ABOUT -->
     <section id="about" class="section reveal">
-      <p class="sec">// 01.00 SEC_ABOUT <em>[01 / 06]</em></p>
+      <p class="sec">// 01.00 SEC_ABOUT <em>[01 / 07]</em></p>
       <h2>Engineer profile &amp; philosophy</h2>
       <div class="about">
         <div class="prose">
@@ -91,7 +92,10 @@
           <p>I like the unglamorous part, where a six-day report becomes a two-hour pipeline and nobody has to
             think about it again. In my own time I build <b>local-first</b> tools: my notes, documents, money and
             plans stay on my machine.</p>
-          <p class="quote">Dashboards are only as good as the pipelines underneath them.</p>
+          <p>Off the clock I write poems in English and Hindi, mostly about the conversations we have with
+            ourselves. It turns out the two habits are the same: notice the small thing, say it plainly, come
+            back tomorrow and do it again.</p>
+          <p class="quote">I build the way I write: in pieces and patterns. Small, consistent, quietly there.</p>
           <p class="edu"><b>SVNIT Surat</b> · B.Tech, Electronics &amp; Communication · 2020–2024 · CGPA 8.36</p>
         </div>
         <ol class="pillars">
@@ -105,7 +109,7 @@
 
     <!-- EXPERIENCE -->
     <section id="experience" class="section reveal">
-      <p class="sec">// 02.00 SEC_EXPERIENCE <em>[02 / 06]</em></p>
+      <p class="sec">// 02.00 SEC_EXPERIENCE <em>[02 / 07]</em></p>
       <h2>Where I'm building</h2>
       <div class="timeline">
         <article class="job">
@@ -143,7 +147,7 @@
 
     <!-- IMPACT -->
     <section id="impact" class="section reveal">
-      <p class="sec">// 03.00 SEC_IMPACT <em>[03 / 06]</em></p>
+      <p class="sec">// 03.00 SEC_IMPACT <em>[03 / 07]</em></p>
       <h2>Numbers that moved</h2>
       <div class="metrics">
         <div class="metric"><strong>6d → 2h</strong><span>RBI regulatory reporting runtime</span></div>
@@ -157,7 +161,7 @@
 
     <!-- PROJECTS -->
     <section id="projects" class="section reveal">
-      <p class="sec">// 04.00 SEC_PROJECTS <em>[04 / 06]</em></p>
+      <p class="sec">// 04.00 SEC_PROJECTS <em>[04 / 07]</em></p>
       <h2>Flagship builds</h2>
       <div class="projects">
         <article class="card feature">
@@ -165,16 +169,15 @@
           <h3>Personal OS</h3>
           <p>A local-first operating system for my life: notes with a knowledge graph, an AES-256-GCM encrypted
             document vault with local OCR search, tasks, goals and habits, trip planning with fair expense
-            splitting and a finance hub, all behind one global search.</p>
-          <ul class="facts"><li><b>50+</b> tables</li><li><b>250+</b> tests</li><li><b>−72%</b> bundle</li></ul>
+            splitting and a finance hub, all behind one global search. Tested end to end.</p>
           <p class="chips"><span>FastAPI</span><span>PostgreSQL</span><span>React</span><span>TypeScript</span><span>Playwright</span></p>
           <p class="private">Private repository · walkthrough on request</p>
         </article>
         <article class="card">
-          <p class="card-kicker">OPEN · IN PROGRESS</p>
+          <p class="card-kicker">OPEN SOURCE</p>
           <h3>mf-analytics</h3>
-          <p>Indian mutual-fund analytics on public AMFI data. A tested parser for AMFI's daily NAV file (about 14.5k
-            schemes) loads it idempotently into DuckDB. dbt models, fund metrics and a Streamlit dashboard are next.</p>
+          <p>Indian mutual-fund analytics on public AMFI data. A tested parser for AMFI's daily NAV file for every
+            scheme, loaded idempotently into DuckDB, with CI across Python versions.</p>
           <p class="chips"><span>Python</span><span>DuckDB</span><span>pytest</span><span>GitHub Actions</span></p>
           <a class="link" href="https://github.com/manishlalwani0410/mf-analytics" target="_blank" rel="noopener">View code ↗</a>
         </article>
@@ -231,20 +234,22 @@
 
     <!-- OPEN SOURCE -->
     <section id="opensource" class="section reveal">
-      <p class="sec">// 05.00 SEC_OPEN_SOURCE <em>[05 / 06]</em></p>
+      <p class="sec">// 05.00 SEC_OPEN_SOURCE <em>[05 / 07]</em></p>
       <h2>Open source</h2>
-      <p class="sub">Contributing to Apache Airflow's Snowflake and Databricks providers, working towards GSoC.</p>
+      <p class="sub">Pull requests and code reviews in the data tools I use at work, working towards GSoC with Apache Airflow.</p>
       <ul class="prs">
-        <li><span class="pr-state open">OPEN</span><a href="https://github.com/apache/airflow/pull/79891" target="_blank" rel="noopener"><b>apache/airflow #79891</b> Fix Snowflake provider docstrings that don't match operator signatures</a></li>
-        <li><span class="pr-state open">OPEN</span><a href="https://github.com/apache/airflow/pull/79892" target="_blank" rel="noopener"><b>apache/airflow #79892</b> Fix Databricks hook docstrings that don't match method signatures</a></li>
-        <li><span class="pr-state merged">MERGED</span><a href="https://github.com/Sudhan-io/Caelus/pull/14" target="_blank" rel="noopener"><b>Sudhan-io/Caelus #14</b> Update CONTRIBUTING: clone URL, desktop prerequisites, desktop tests</a></li>
-        <li><span class="pr-state merged">MERGED</span><a href="https://github.com/Sudhan-io/Caelus/pull/16" target="_blank" rel="noopener"><b>Sudhan-io/Caelus #16</b> Align onboarding model fallback; add ARIA step and alert roles</a></li>
+        <li><a href="https://github.com/apache/airflow/pulls?q=is%3Apr+author%3Amanishlalwani0410" target="_blank" rel="noopener"><b>Apache Airflow</b> Snowflake, Databricks, dbt Cloud, Spark and SQL providers</a></li>
+        <li><a href="https://github.com/apache/iceberg-python/pulls?q=is%3Apr+author%3Amanishlalwani0410" target="_blank" rel="noopener"><b>Apache Iceberg</b> PyIceberg expressions, schema evolution and IO</a></li>
+        <li><a href="https://github.com/apache/hudi-rs/pulls?q=is%3Apr+author%3Amanishlalwani0410" target="_blank" rel="noopener"><b>Apache Hudi</b> hudi-rs core, in Rust</a></li>
+        <li><a href="https://github.com/apache/datafusion-python/pulls?q=is%3Apr+commenter%3Amanishlalwani0410" target="_blank" rel="noopener"><b>Apache DataFusion · Apache Hamilton</b> code reviews, tested locally</a></li>
+        <li><a href="https://github.com/Sudhan-io/Caelus/pulls?q=is%3Apr+author%3Amanishlalwani0410" target="_blank" rel="noopener"><b>Caelus</b> local-first AI companion: accessibility, voice, agent recovery, packaging</a></li>
+        <li><a href="https://github.com/search?q=author%3Amanishlalwani0410+is%3Apr+-user%3Amanishlalwani0410&amp;type=pullrequests&amp;s=created&amp;o=desc" target="_blank" rel="noopener"><b>Everything else</b> ffn, feature-engine and more: every PR, live on GitHub ↗</a></li>
       </ul>
     </section>
 
     <!-- SKILLS -->
     <section id="skills" class="section reveal">
-      <p class="sec">// 06.00 SEC_SKILLS <em>[06 / 06]</em></p>
+      <p class="sec">// 06.00 SEC_SKILLS <em>[06 / 07]</em></p>
       <h2>Toolbox</h2>
       <div class="skills">
         <div><h3>Languages</h3><p class="chips"><span>Python</span><span>SQL</span><span>PySpark</span><span>PL/SQL</span><span>TypeScript</span></p></div>
@@ -256,15 +261,30 @@
       </div>
     </section>
 
+    <!-- WRITING -->
+    <section id="writing" class="section reveal">
+      <p class="sec">// 07.00 SEC_OFF_THE_CLOCK <em>[07 / 07]</em></p>
+      <h2>Off the clock</h2>
+      <p class="sub">I write poems in English and Hindi, mostly about the conversations we have with ourselves. A few lines:</p>
+      <div class="verses">
+        <blockquote><p>I dress like I have answers.<br>Truth is, some days I button confidence over confusion.</p></blockquote>
+        <blockquote><p>My mind is a room with too many chairs,<br>some still warm from thoughts that overstayed.</p></blockquote>
+        <blockquote><p>You're not behind.<br>You're just moving at a pace no one else understands yet.</p></blockquote>
+        <blockquote lang="hi-Latn"><p>Agar main gira nahi hota,<br>toh main utha na hota.</p></blockquote>
+      </div>
+      <a class="link" href="https://www.instagram.com/takenbypoet/" target="_blank" rel="noopener">More at @takenbypoet ↗</a>
+    </section>
+
     <!-- CONTACT -->
     <section id="contact" class="section contact reveal">
-      <p class="sec">// 07.00 SEC_CONTACT</p>
+      <p class="sec">// 08.00 SEC_CONTACT</p>
       <h2>Let's build something reliable.</h2>
       <p class="sub">Building a data platform, untangling a reporting pipeline, or just want to compare notes on Snowflake?</p>
       <div class="cta">
         <a class="btn primary" href="mailto:lalwanimanish12@gmail.com">lalwanimanish12@gmail.com</a>
         <a class="btn" href="https://www.linkedin.com/in/manish-kumar-lalwani-291a031b8/" target="_blank" rel="noopener">LinkedIn ↗</a>
         <a class="btn" href="https://github.com/manishlalwani0410" target="_blank" rel="noopener">GitHub ↗</a>
+        <a class="btn" href="https://www.instagram.com/takenbypoet/" target="_blank" rel="noopener">Instagram ↗</a>
       </div>
     </section>
   </main>

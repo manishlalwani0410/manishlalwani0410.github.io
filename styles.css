@@ -141,9 +141,10 @@ h3 { font: 600 19px var(--sans); color: #fff; margin: 0 0 6px; }
 .prs a { text-decoration: none; color: var(--muted); }
 .prs a:hover b { color: var(--accent); }
 .prs b { font-family: var(--mono); font-size: 14px; margin-right: 8px; }
-.pr-state { flex: none; font: 700 10px var(--mono); letter-spacing: .1em; padding: 4px 8px; border-radius: 4px; }
-.pr-state.open { color: #3fb950; border: 1px solid #238636; }
-.pr-state.merged { color: #000; background: #a371f7; }
+
+.verses { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; margin-bottom: 24px; }
+.verses blockquote { margin: 0; background: var(--panel); border: 1px solid var(--line); border-left: 2px solid var(--accent); border-radius: 12px; padding: 22px 24px; }
+.verses p { margin: 0; color: #fff; font-size: 18px; line-height: 1.55; font-style: italic; }
 
 .skills { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
 .skills > div { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 22px; }
@@ -173,7 +174,7 @@ h3 { font: 600 19px var(--sans); color: #fff; margin: 0 0 6px; }
   .status { margin-left: auto; }
   .hero, .about { grid-template-columns: 1fr; }
   .hero { padding-top: 56px; }
-  .projects, .skills { grid-template-columns: 1fr; }
+  .projects, .skills, .verses { grid-template-columns: 1fr; }
   .card.feature { grid-column: auto; }
   .metrics { grid-template-columns: repeat(2, 1fr); }
 }
