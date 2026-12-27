@@ -147,6 +147,27 @@ h3 { font: 600 19px var(--sans); color: #fff; margin: 0 0 6px; }
 .verses p { margin: 0; color: #fff; font-size: 18px; line-height: 1.55; font-style: italic; }
 .verses .wide { grid-column: 1 / -1; }
 
+/* BLOG */
+.posts { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
+.posts a { display: block; text-decoration: none; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 24px 26px; transition: border-color .25s, transform .25s; }
+.posts a:hover, .posts a:focus-visible { border-color: rgba(198, 244, 50, .5); transform: translateY(-3px); }
+.posts time, .post-meta { font: 12px var(--mono); color: var(--muted); letter-spacing: .06em; }
+.posts h3 { margin: 6px 0 8px; font-size: 22px; }
+.posts p { margin: 0; color: var(--muted); }
+.post { max-width: 720px; margin: 0 auto; padding: 80px 0 40px; }
+.post h1 { font-size: clamp(38px, 6vw, 60px); line-height: 1.05; margin: 10px 0 16px; }
+.post-meta { margin: 0 0 40px; }
+.post-body { font-size: 18px; line-height: 1.75; }
+.post-body p { margin: 0 0 22px; }
+.post-body h2 { font-size: 26px; margin: 44px 0 16px; }
+.post-body a { color: var(--accent); }
+.post-body blockquote { margin: 0 0 22px; border-left: 2px solid var(--accent); padding-left: 18px; color: #fff; font-style: italic; }
+.post-body code { font: 15px var(--mono); background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; }
+.post-body ul { margin: 0 0 22px; padding-left: 20px; }
+.post-body li { margin-bottom: 8px; }
+.post-body li::marker { color: var(--accent); }
+.post-end { border-top: 1px solid var(--line); margin-top: 44px; padding-top: 22px; color: var(--muted); font-size: 15px; }
+
 .skills { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
 .skills > div { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 22px; }
 .skills h3 { font: 600 12px var(--mono); text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin-bottom: 14px; }

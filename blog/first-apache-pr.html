@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My first PR to an Apache project — Manish Kumar Lalwani</title>
+  <meta name="description" content="I nearly took an issue that had just been given to someone else. Asking first is how my first Apache Hudi PR got merged.">
+  <meta name="author" content="Manish Kumar Lalwani">
+  <link rel="canonical" href="https://manishlalwani0410.github.io/blog/first-apache-pr.html">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="My first PR to an Apache project">
+  <meta property="og:description" content="I nearly took an issue that had just been given to someone else. Asking first is how it got merged.">
+  <meta property="og:url" content="https://manishlalwani0410.github.io/blog/first-apache-pr.html">
+  <meta property="article:published_time" content="2026-12-27">
+  <meta name="theme-color" content="#07090d">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2307090d'/%3E%3Ctext x='16' y='22' font-family='monospace' font-size='15' font-weight='700' text-anchor='middle' fill='%23c6f432'%3EML%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="nav" id="top">
+    <a class="logo" href="../" aria-label="Home">ML<span>.</span></a>
+    <nav aria-label="Site">
+      <a href="../#about">About</a>
+      <a href="../#projects">Projects</a>
+      <a href="../#opensource">Open source</a>
+      <a href="./">Blog</a>
+      <a href="../#contact">Contact</a>
+    </nav>
+    <a class="status" href="../#contact"><i aria-hidden="true"></i>Open to talk</a>
+  </header>
+
+  <main id="main">
+    <article class="post">
+      <p class="sec">// BLOG · OPEN SOURCE</p>
+      <h1>My first PR to an Apache project</h1>
+      <p class="post-meta"><time datetime="2026-12-27">27 December 2026</time> · 4 min read</p>
+
+      <div class="post-body">
+        <p>My first pull request to an Apache project is a small one. It moves one function, and two things it depends on,
+          from one module to another in Apache Hudi's Rust library. Nothing behaves differently afterwards. That was the point.</p>
+
+        <p>I almost didn't get to open it.</p>
+
+        <h2>The issue</h2>
+        <p>Hudi is a table format for data lakes, the kind of thing that sits under the pipelines I build at work. Its Rust
+          implementation, <code>hudi-rs</code>, had an issue labelled <em>good first issue</em>: a checklist of items that
+          lived in the wrong module. One of them was a validation function for complex key generators. It was used by the
+          <code>keygen</code> module but defined under <code>write</code>, so a lower layer depended on a higher one.
+          The fix was to move it.</p>
+
+        <p>Nobody had commented on the issue. I made the change, got it to build, and ran the tests. That last part took
+          longer than the change itself. Hudi depends on RocksDB, a C++ library, and getting it to compile on Windows
+          meant a Rust toolchain, a MinGW compiler and libclang. Even then, 118 tests failed on my machine. They failed
+          on an untouched copy of <code>main</code> too. They were Windows problems with paths and time zones, not my change.</p>
+
+        <h2>Then I read the thread again</h2>
+        <p>Before opening the PR, I went back to the issue. In the hour I'd spent on the build, another contributor had
+          asked to work on it, and the maintainer had already replied: <em>"it's yours."</em></p>
+
+        <p>I had a working branch, and I had no right to open it.</p>
+
+        <p>Opening it anyway would have been easy, and it would have been wrong. In open source, an issue someone has
+          asked for is theirs, even if your code is ready first. Racing them for it is a quick way to become someone
+          maintainers would rather not work with.</p>
+
+        <p>So I wrote a comment instead. I said I'd missed the assignment, linked the branch, and told the other
+          contributor to go ahead if they wanted that item, and to reuse my code if it helped. I offered to open a PR
+          for that one row only if both of them were fine with it.</p>
+
+        <h2>What happened</h2>
+        <p>The maintainer replied within the hour. The issue was meant to be one PR per row, so there was room for both
+          of us. He asked the other contributor if they minded. They didn't, and said they'd take the remaining rows.
+          Then: <em>"please go ahead and open the PR for row 3."</em></p>
+
+        <p>I opened it. Hudi's CI ran all 21 checks on Linux and every one passed, including the tests that fail on my
+          laptop. Overnight it was approved and merged with a short note: <em>"Thanks for your first contribution! LGTM."</em></p>
+
+        <h2>What I'm keeping from it</h2>
+        <ul>
+          <li><b>Read the thread again right before you open.</b> An issue can change hands while you're busy compiling.</li>
+          <li><b>Ask, don't race.</b> A short, honest comment cost me nothing and made the maintainer's decision easy.</li>
+          <li><b>Separate your failures from the environment's.</b> Run the tests on unchanged <code>main</code> too. If
+            they fail the same way, say so in the PR, and let CI on the project's real platform have the final word.</li>
+          <li><b>Small is fine.</b> A move with no behaviour change is a real contribution. It's also the easiest kind of
+            first PR for a maintainer to say yes to.</li>
+        </ul>
+
+        <p>I used an AI coding assistant while working on this. It helped me find my way around the codebase and get the
+          build working on Windows. I checked the change myself, and the comment and the PR were mine to send. Most projects
+          now ask contributors to say when they've used one, and I think that's right.</p>
+
+        <blockquote>The change itself was small. The habit is what I'll keep: notice the small thing, say it plainly,
+          come back tomorrow and do it again.</blockquote>
+
+        <p class="post-end">The PR is <a href="https://github.com/apache/hudi-rs/pull/1660">apache/hudi-rs #1660</a>, and
+          the conversation that led to it is on <a href="https://github.com/apache/hudi-rs/issues/1632">issue #1632</a>.
+          More of my open-source work is on <a href="https://github.com/manishlalwani0410">GitHub</a>.</p>
+      </div>
+    </article>
+  </main>
+
+  <footer class="foot">
+    <div class="foot-row">
+      <span>© <span id="year">2026</span> Manish Kumar Lalwani</span>
+      <a href="./">← All posts</a>
+      <a href="#top">Back to top ↑</a>
+    </div>
+    <p class="giant" aria-hidden="true">MANISH LALWANI</p>
+  </footer>
+
+  <script src="../script.js" defer></script>
+</body>
+</html>
