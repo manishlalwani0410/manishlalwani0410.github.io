@@ -1,36 +1,67 @@
-/// `/plain/`: every piece of portfolio content on one fast page, for recruiters, search engines
-/// and anyone who would rather read than play. The home page's `<noscript>` reuses it.
+/// `/plain/`: every piece of portfolio content on one fast page, dressed as the game's save file,
+/// for recruiters, search engines and anyone who would rather read than play.
+/// The home page's `<noscript>` reuses it. Tier 1 at most: real text, no WebAssembly.
 namespace portfolio
 
-priv fn sec_head(id: str, kicker: str, h: str, mut v: web.View<()>) {
+priv fn sec_head(id: str, kicker: str, h: str, sub: str, mut v: web.View<()>) {
     v.p(class: "kicker") { v => v.text(kicker) }
     v.h2 { v =>
         v.attr("id", id)
         v.text(h)
     }
+    if !sub.is_empty() { v.p(class: "sub") { v => v.text(sub) } }
+}
+
+priv fn stat_bar(name: str, cls: str, pct: u64, label: str, mut v: web.View<()>) {
+    let bar_cls = "sbar ${cls}"
+    let fill = "width:${pct}%"
+    v.div(class: "stat") { v =>
+        v.span(class: "stat-k") { v => v.text(name.clone()) }
+        v.span(class: bar_cls.clone()) { v =>
+            v.attr("aria-hidden", "true")
+            v.el("i") { v => v.attr("style", fill.clone()) }
+        }
+        v.span(class: "stat-v") { v => v.text(label.clone()) }
+    }
 }
 
 priv fn plain_hero(mut v: web.View<()>) {
-    v.section(class: "pl-hero") { v =>
-        v.p(class: "kicker") { v => v.text("PORTFOLIO · DATA PLATFORM ENGINEERING · MUMBAI") }
-        v.h1 { v => v.text(pf.content.NAME) }
-        v.p(class: "role") { v => v.text(pf.content.ROLE) }
-        v.p(class: "lead") { v => v.text(pf.content.LEAD) }
-        v.p(class: "cta") { v =>
-            v.link("/", class: "btn primary js-only") { v => v.text("▶ Play 9:00 AM") }
-            v.link("#contact", class: "btn") { v => v.text("Contact") }
-            ext_text(pf.content.GH, "btn", "GitHub ↗", mut v)
-            ext_text(pf.content.LI, "btn", "LinkedIn ↗", mut v)
+    v.section(class: "pl-hero pcard") { v =>
+        v.div(class: "avatar") { v =>
+            v.attr("aria-hidden", "true")
+            v.span(class: "pc-sprite") { _ => }
+        }
+        v.div(class: "pcard-main") { v =>
+            v.p(class: "kicker") { v => v.text("PLAYER 1 · SAVE FILE 01 · PORTFOLIO") }
+            v.h1 { v => v.text(pf.content.NAME) }
+            v.p(class: "klass") { v => v.text("CLASS: Data Platform Engineer") }
+            v.p(class: "role") { v => v.text(pf.content.ROLE) }
+            v.ul(class: "pstats") { v =>
+                v.li { v => v.text("LVL 3 · 3 years") }
+                v.li { v => v.text("LOC: Mumbai, India") }
+                v.li { v => v.text("GUILD: Shriram AMC") }
+            }
+            stat_bar("HP", "hp", 100u64, "100/100", mut v)
+            stat_bar("XP", "xp", 60u64, "3 yrs → LVL 4", mut v)
+            v.p(class: "lead") { v => v.text(pf.content.LEAD) }
+            v.p(class: "cta") { v =>
+                v.link("/", class: "btn primary js-only") { v => v.text("▶ Continue game") }
+                v.link("#contact", class: "btn") { v => v.text("Contact") }
+                ext_text(pf.content.GH, "btn", "GitHub ↗", mut v)
+                ext_text(pf.content.LI, "btn", "LinkedIn ↗", mut v)
+            }
         }
     }
 }
 
 priv fn plain_about(mut v: web.View<()>) {
     v.section(class: "pl-sec") { v =>
-        sec_head("about", "01 · PROFILE", "Engineer profile & philosophy", mut v)
-        let ps = pf.content.about()
-        for i in 0..ps.len() { para(ps[i], mut v) }
-        para_c("quote", pf.content.QUOTE, mut v)
+        sec_head("about", "01 · PROFILE", "Character bio", "Engineer profile & philosophy", mut v)
+        v.div(class: "dlgbox") { v =>
+            let ps = pf.content.about()
+            for i in 0..ps.len() { para(ps[i], mut v) }
+            para_c("quote", pf.content.QUOTE, mut v)
+        }
         v.ul(class: "pillars") { v =>
             let ls = pf.content.pillars()
             for i in 0..ls.len() {
@@ -47,33 +78,42 @@ priv fn plain_about(mut v: web.View<()>) {
 
 priv fn plain_experience(mut v: web.View<()>) {
     v.section(class: "pl-sec") { v =>
-        sec_head("experience", "02 · EXPERIENCE", "Where I'm building", mut v)
+        sec_head("experience", "02 · EXPERIENCE", "Quest log", "Where I'm building", mut v)
         let js = pf.content.jobs()
         for i in 0..js.len() {
             let j = js[i]
-            v.el("article", class: "job") { v =>
-                v.p(class: if j.now { "kicker now" } else { "kicker" }) { v => v.text(j.tag) }
+            v.el("article", class: if j.now { "quest active" } else { "quest done" }) { v =>
+                v.p(class: "qstate") { v => v.text(if j.now { "▶ ACTIVE QUEST · ${j.tag}" } else { "✔ COMPLETED · ${j.tag}" }) }
                 v.h3 { v => v.text(j.title) }
                 v.p(class: "org") { v => v.text(j.org) }
-                v.ul { v =>
+                v.p(class: "qlabel") { v => v.text("Objectives") }
+                v.ul(class: "objectives") { v =>
                     for k in 0..j.items.len() {
                         v.li { v => rich(j.items[k], mut v) }
                     }
                 }
+                v.p(class: "qlabel") { v => v.text("Loot") }
                 chips(j.skills, mut v)
             }
         }
     }
 }
 
+priv fn badge_title(i: u64) -> str {
+    let ts = ["RBI report speedrun", "Workflows automated", "Hours saved / month", "Faster queries", "Fewer incidents", "Uptime guardian"]
+    if i < ts.len() { ts[i].clone() } else { "Achievement" }
+}
+
 priv fn plain_impact(mut v: web.View<()>) {
     v.section(class: "pl-sec") { v =>
-        sec_head("impact", "03 · IMPACT", "Numbers that moved", mut v)
-        v.ul(class: "metrics") { v =>
+        sec_head("impact", "03 · IMPACT", "Achievements unlocked", "Numbers that moved", mut v)
+        v.ul(class: "metrics badges") { v =>
             let ms = pf.content.metrics()
             for i in 0..ms.len() {
                 v.li { v =>
+                    v.span(class: medal_cls(i)) { v => v.attr("aria-hidden", "true") }
                     v.el("strong") { v => v.text(ms[i].value) }
+                    v.el("b") { v => v.text(badge_title(i)) }
                     v.span { v => v.text(ms[i].label) }
                 }
             }
@@ -81,14 +121,31 @@ priv fn plain_impact(mut v: web.View<()>) {
     }
 }
 
+priv fn medal_cls(i: u64) -> str {
+    if i % 3u64 == 0u64 { "medal m0" } else if i % 3u64 == 1u64 { "medal m1" } else { "medal m2" }
+}
+
+priv fn item_cls(r: str) -> str {
+    if r == "legendary" { "card item r-legendary" } else if r == "rare" { "card item r-rare" } else if r == "epic" { "card item r-epic" } else { "card item r-common" }
+}
+
+priv fn rarity(kicker: str) -> str {
+    if kicker.contains("FEATURED") { "legendary" }
+    else if kicker.starts_with("OPEN") { "rare" }
+    else if kicker.starts_with("BUILT AT") { "epic" }
+    else { "common" }
+}
+
 priv fn plain_projects(mut v: web.View<()>) {
     v.section(class: "pl-sec") { v =>
-        sec_head("projects", "04 · PROJECTS", "Flagship builds", mut v)
-        v.div(class: "cards") { v =>
+        sec_head("projects", "04 · PROJECTS", "Inventory", "Flagship builds", mut v)
+        v.div(class: "cards inv") { v =>
             let ps = pf.content.projects()
             for i in 0..ps.len() {
                 let p = ps[i]
-                v.el("article", class: "card") { v =>
+                let r = rarity(p.kicker)
+                v.el("article", class: item_cls(r)) { v =>
+                    v.p(class: "rarity") { v => v.text(if r == "legendary" { "★ LEGENDARY" } else if r == "rare" { "◆ RARE" } else if r == "epic" { "◆ EPIC" } else { "● COMMON" }) }
                     v.p(class: "kicker") { v => v.text(p.kicker) }
                     v.h3 { v =>
                         v.text(p.title)
@@ -112,15 +169,19 @@ priv fn plain_projects(mut v: web.View<()>) {
 
 priv fn plain_oss(mut v: web.View<()>) {
     v.section(class: "pl-sec") { v =>
-        sec_head("opensource", "05 · OPEN SOURCE", "Open source", mut v)
+        sec_head("opensource", "05 · OPEN SOURCE", "Guild badges", "Open source", mut v)
         v.p { v => v.text(pf.content.OSS_SUB) }
-        v.ul(class: "spines") { v =>
+        v.ul(class: "guilds") { v =>
             let ls = pf.content.open_source()
             for i in 0..ls.len() {
                 v.li { v =>
-                    ext(ls[i].href, "", mut v) { v =>
+                    ext(ls[i].href, "g${i % 3}", mut v) { v =>
+                        v.span(class: "crest") { v =>
+                            v.attr("aria-hidden", "true")
+                            v.text(ls[i].name[0u64..1u64].clone())
+                        }
                         v.el("b") { v => v.text(ls[i].name) }
-                        v.text(" ${ls[i].what}")
+                        v.span { v => v.text(ls[i].what) }
                     }
                 }
             }
@@ -130,12 +191,15 @@ priv fn plain_oss(mut v: web.View<()>) {
 
 priv fn plain_skills(mut v: web.View<()>) {
     v.section(class: "pl-sec") { v =>
-        sec_head("skills", "06 · SKILLS", "Toolbox", mut v)
-        v.div(class: "skills") { v =>
+        sec_head("skills", "06 · SKILLS", "Skill tree", "Toolbox", mut v)
+        v.div(class: "skills tree") { v =>
             let gs = pf.content.skills()
             for i in 0..gs.len() {
-                v.div(class: "skill brewed") { v =>
+                let n = gs[i].items.len()
+                let pct = if n * 12u64 > 100u64 { 100u64 } else { n * 12u64 + 4u64 }
+                v.div(class: "skill node") { v =>
                     v.h3 { v => v.text(gs[i].h) }
+                    stat_bar("LV ${n}", "xp", pct, "${n} skills", mut v)
                     chips(gs[i].items, mut v)
                 }
             }
@@ -145,12 +209,12 @@ priv fn plain_skills(mut v: web.View<()>) {
 
 priv fn plain_verses(mut v: web.View<()>) {
     v.section(class: "pl-sec") { v =>
-        sec_head("writing", "07 · OFF THE CLOCK", "Off the clock", mut v)
+        sec_head("writing", "07 · OFF THE CLOCK", "Spellbook", "Off the clock", mut v)
         v.p { v => v.text("${pf.content.VERSES_SUB} A few lines:") }
-        v.div(class: "verses") { v =>
+        v.div(class: "verses spells") { v =>
             let vs = pf.content.verses()
             for i in 0..vs.len() {
-                v.el("blockquote", class: "verse") { v =>
+                v.el("blockquote", class: if vs[i].hindi { "verse scroll wide" } else { "verse scroll" }) { v =>
                     if vs[i].hindi { v.attr("lang", "hi-Latn") }
                     v.text(vs[i].a)
                     v.void_tag("br")
@@ -164,7 +228,7 @@ priv fn plain_verses(mut v: web.View<()>) {
 
 priv fn plain_blog(mut v: web.View<()>) {
     v.section(class: "pl-sec") { v =>
-        sec_head("blog", "08 · BLOG", "Notes", mut v)
+        sec_head("blog", "08 · BLOG", "Quest board", "Notes", mut v)
         post_list(mut v)
     }
 }
@@ -188,9 +252,14 @@ pub fn post_list(mut v: web.View<()>) {
 }
 
 priv fn plain_contact(mut v: web.View<()>) {
-    v.section(class: "pl-sec contact") { v =>
-        sec_head("contact", "09 · CONTACT", "Let's build something reliable.", mut v)
-        v.p { v => v.text("Building a data platform, untangling a reporting pipeline, or just want to compare notes on Snowflake?") }
+    v.section(class: "pl-sec contact arcade") { v =>
+        sec_head("contact", "09 · CONTACT", "Let's build something reliable.", "", mut v)
+        v.p(class: "cont") { v =>
+            v.attr("aria-hidden", "true")
+            v.text("CONTINUE?")
+            v.span(class: "count") { _ => }
+        }
+        v.p { v => v.text("Building a data platform, untangling a reporting pipeline, or just want to compare notes on Snowflake? Insert coin:") }
         v.p(class: "cta") { v =>
             v.link("mailto:${pf.content.EMAIL}", class: "btn primary") { v => v.text(pf.content.EMAIL) }
             v.el("button", class: "btn js-only") { v =>
@@ -231,7 +300,7 @@ pub fn add_plain(mut site: web.build.Site, a: Assets) {
     site.add_page("/plain/", head) { v =>
         skip(mut v)
         topbar("plain", mut v)
-        v.main(id: "main", class: "plain") { v => plain_sections(mut v) }
+        v.main(id: "main", class: "plain save") { v => plain_sections(mut v) }
         foot(mut v)
     }
 }

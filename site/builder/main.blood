@@ -30,6 +30,7 @@ priv fn run_build() -> bool needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fai
     add_home(mut site, a)
     add_plain(mut site, a)
     add_blog_index(mut site, a)
+    add_blood_post(mut site, a)
     add_first_post(mut site, a)
     add_not_found(mut site, a)
 

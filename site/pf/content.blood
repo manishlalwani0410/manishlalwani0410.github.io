@@ -254,6 +254,13 @@ pub struct Post {
 pub fn posts() -> Vec<Post> {
     [
         Post {
+            href: "/blog/blood-portfolio.html",
+            date: "2027-01-01",
+            date_label: "1 JAN 2027",
+            title: "I rebuilt my portfolio in a language that's three weeks old. Then I threw it away.",
+            summary: "Porting my site to Blood, a pre-alpha language, then turning it into a time-loop office game.",
+        },
+        Post {
             href: "/blog/first-apache-pr.html",
             date: "2026-12-27",
             date_label: "27 DEC 2026",

@@ -92,6 +92,152 @@ priv fn post_body(mut v: web.View<()>) {
     }
 }
 
+pub fn add_blood_post(mut site: web.build.Site, a: Assets) {
+    let url = "https://manishlalwani0410.github.io/blog/blood-portfolio.html"
+    let head = head(Meta {
+        title: "I rebuilt my portfolio in a language that's three weeks old. Then I threw it away. — Manish Kumar Lalwani",
+        description: "Porting my portfolio to Blood, a pre-alpha language that compiles to WebAssembly, then throwing the port away and rebuilding it as a time-loop office game.",
+        canonical: url.clone(),
+        author: "Manish Kumar Lalwani",
+        og_type: "article",
+        og_title: "I rebuilt my portfolio in a language that's three weeks old. Then I threw it away.",
+        og_description: "Porting my site to Blood, a pre-alpha language, then turning it into a time-loop office game.",
+        og_url: url,
+        published: "2027-01-01",
+    }, a)
+    site.add_page("/blog/blood-portfolio.html", head) { v =>
+        skip(mut v)
+        topbar("blog", mut v)
+        v.main(id: "main") { v =>
+            v.el("article", class: "post") { v =>
+                v.p(class: "sec") { v => v.text("// BLOG · BUILDING THIS SITE") }
+                v.h1 { v => v.text("I rebuilt my portfolio in a language that's three weeks old. Then I threw it away.") }
+                v.p(class: "post-meta") { v =>
+                    v.el("time") { v =>
+                        v.attr("datetime", "2027-01-01")
+                        v.text("1 January 2027")
+                    }
+                    v.text(" · 6 min read")
+                }
+                v.div(class: "post-body") { v => blood_body(mut v) }
+            }
+        }
+        foot(mut v)
+    }
+}
+
+priv fn td(s: str, mut v: web.View<()>) {
+    v.el("td") { v => v.text(s) }
+}
+
+priv fn blood_body(mut v: web.View<()>) {
+    para("My portfolio used to be three files: `index.html`, `styles.css` and a small `script.js`. On New Year's Day I rebuilt it in *Blood*, a programming language that describes itself as \"stupidly fast\" and, in the same README, as \"early pre-alpha\" that \"will change a lot\". The same afternoon, I decided the rebuild was the wrong idea and started again as a game.", mut v)
+    para("This is what I learned doing both.", mut v)
+    v.h2 { v => v.text("What Blood is") }
+    para("Blood is a general-purpose, compiled language. It compiles to native code and to WebAssembly, checks ownership at compile time without a garbage collector, and ships its own libraries for UI, SQL, HTTP and more. Its GitHub repository went up on 12 December 2026, and it has shipped 12 releases since 22 December. I built on v0.0.30, released the morning I started. Its web framework, *blood-web*, is newer still: its repository went up on 26 December. Its README opens with ~\"This is experimental and very early - do not rely on it.\"~", mut v)
+    para("I relied on it anyway, for a personal site, where the worst case is my own page going down.", mut v)
+    para("The idea behind blood-web is simple: *pages are plain HTML by default, and you only pay for what's interactive.* Every page falls into one of three tiers:", mut v)
+    v.ul { v =>
+        v.li { v => rich("*Tier 0:* static HTML. No JavaScript, no WebAssembly, not even a script tag.", mut v) }
+        v.li { v => rich("*Tier 1:* about 1 KB of the framework's JavaScript, for tabs, copy buttons and theme switches.", mut v) }
+        v.li { v => rich("*Tier 2:* \"islands\". These are small stateful widgets written in Blood and compiled to WebAssembly. They take over the server-rendered HTML in place.", mut v) }
+    }
+    para("You never write JavaScript yourself. The framework ships its own.", mut v)
+    v.h2 { v => v.text("The first rebuild") }
+    para("The first version kept my old design and added three islands:", mut v)
+    v.ul { v =>
+        v.li { v => rich("a terminal visitors could type `whoami` or `poem` into;", mut v) }
+        v.li { v => rich("a filter for my project cards by skill;", mut v) }
+        v.li { v => rich("a carousel for the poems I post as @takenbypoet.", mut v) }
+    }
+    para("Every island rendered real HTML first, so with JavaScript off the page still showed all eight projects and all five verses.", mut v)
+    para("The numbers from the build report:", mut v)
+    v.div(class: "table-wrap") { v =>
+        v.el("table") { v =>
+            v.el("thead") { v =>
+                v.el("tr") { v =>
+                    v.el("th") { v => v.text("Page") }
+                    v.el("th") { v => v.text("Tier") }
+                    v.el("th") { v => v.text("JavaScript") }
+                    v.el("th") { v => v.text("WebAssembly") }
+                }
+            }
+            v.el("tbody") { v =>
+                v.el("tr") { v =>
+                    td("Home", mut v)
+                    td("2", mut v)
+                    td("35.7 KB, plus 47.7 KB loaded later", mut v)
+                    td("196.5 KB (79 KB gzipped)", mut v)
+                }
+                v.el("tr") { v =>
+                    td("Blog pages", mut v)
+                    td("1", mut v)
+                    td("3.3 KB", mut v)
+                    td("0", mut v)
+                }
+            }
+        }
+    }
+    para("For three widgets, 79 KB of compressed WebAssembly is more than I'd like, but the blog pages show the framework's promise: a page pays only for what it uses.", mut v)
+    v.h2 { v => v.text("The parts that were hard") }
+    para("*My laptop couldn't build it.* It's a Windows work laptop with no admin rights. Blood on Windows is marked experimental and needs Visual Studio Build Tools and LLVM, which I couldn't install. So the compiler ran on Linux in a GitHub Codespace I already had for Airflow work, and the real build runs in GitHub Actions on every push.", mut v)
+    v.p { v =>
+        v.el("b") { v =>
+            v.code { v => v.text("/tmp") }
+            v.text(" was the wrong kind of writable.")
+        }
+        rich(" The Codespace's `/tmp` has a default access-control list that Blood's build refuses to use. The fix was to strip that ACL from Blood's own temporary folders before each run. The CI runner doesn't need it. It's the kind of problem you only meet on an early toolchain, and it took longer to find than to fix.", mut v)
+    }
+    para("*The docs are good; the ground moves.* blood-web's migration guide and its example landing page were enough to build the whole site. But the language is pre-alpha, so I pinned everything: the exact Blood release (with its SHA-256 checked in CI), the exact blood-web commit, and the exact GitHub Actions versions. If Blood changes next week, my site keeps building.", mut v)
+    para("*Going live without going down.* GitHub Pages was serving my old files directly. I switched it to deploy from the Actions workflow only after the new build had passed, with a plan to switch straight back if the deploy failed. It didn't fail. I removed the old hand-written pages in a separate commit, after the new site was confirmed live.", mut v)
+    v.h2 { v => v.text("Then I threw it away") }
+    para("The rebuild worked. It also looked exactly like my old site, which was the point of a port and the problem with it. The interesting thing about Blood isn't that it can render my old page. It's that it can run a small program in the browser.", mut v)
+    para("So I rebuilt it as a game: *9:00 AM*, a time-loop office escape. You play an office-goer under a curse. Every time he walks out of the door too early, the screen glitches and he wakes up back at his desk, at 9:00 AM on a Monday. The things in the office hold the portfolio:", mut v)
+    v.ul { v =>
+        v.li { v => rich("the *monitor* shows my projects, and you can filter them by skill;", mut v) }
+        v.li { v => rich("the *whiteboard* has my profile, experience and impact numbers;", mut v) }
+        v.li { v => rich("the *bookshelf* holds my open-source work;", mut v) }
+        v.li { v => rich("the *coffee machine* lists my skills;", mut v) }
+        v.li { v => rich("the *rainy window* shows one of my poems each loop;", mut v) }
+        v.li { v => rich("the *notice board* links to this blog.", mut v) }
+    }
+    para("Each one is a fragment of the curse. Collect all six and the door finally opens onto a rooftop at sunset, where the contact details are. On a later loop, a cloaked figure waits by the door. She quotes a line of mine, ~\"Yesterday, I met Death, but she was nothing like the stories told\"~, and tells you which fragments you're still missing.", mut v)
+    para("There's a \"Skip the game\" link on every screen, to a plain page with the same content. Recruiters have places to be.", mut v)
+    v.h2 { v => v.text("How the game works in Blood") }
+    para("The game is one island, split in two:", mut v)
+    v.ul { v =>
+        v.li { v => rich("*The rules* are plain Blood with no page code: where the player is, which way he's facing, which object he's standing at, which fragments he's collected, the loop counter, when Death appears, and when the ending unlocks. Because it's plain logic, it's easy to test. There are 18 tests, covering things like \"leaving early starts loop 2 but keeps your fragments\" and \"the door only opens at six of six\".", mut v) }
+        v.li { v => rich("*The scene* draws the office as ordinary page elements, not a canvas, so screen readers can follow the dialogs. The characters are pixel sprites made in CSS, with a four-frame walk cycle, and the rain and glitch are CSS too.", mut v) }
+    }
+    para("Movement is real time. Holding an arrow key starts a 40 ms tick that only runs while something is moving, so an idle page costs nothing. Progress is saved in the browser, which means the curse remembers you: reload the page and you're still on loop 2. On a phone, there are on-screen buttons, or you can tap an object and he walks over to it.", mut v)
+    para("The home page now ships 34.6 KB of JavaScript (13 KB gzipped) and 194 KB of WebAssembly (79.6 KB gzipped) for the whole game. The plain page and the blog ship no WebAssembly at all.", mut v)
+    para("Before it went live, a scripted browser played it start to finish: it walked to all six objects, left early and checked the loop survived a reload, met Death, broke the curse, copied the email, and tried it on a phone-sized screen and with JavaScript turned off. It passed all 47 checks. The screenshots still showed a bug the script had missed: on phones, the character's pixels broke apart into dots. Automated checks tell you it works; someone still has to look at it.", mut v)
+    v.p { v =>
+        v.text("Play it at ")
+        v.link("https://manishlalwani0410.github.io/") { v => v.text("manishlalwani0410.github.io") }
+        v.text(".")
+    }
+    v.h2 { v => v.text("What I'm keeping from it") }
+    v.ul { v =>
+        v.li { v => rich("*Pin everything when the ground is moving.* The toolchain version, the framework commit and the CI actions. Early projects are exciting; surprise upgrades are not.", mut v) }
+        v.li { v => rich("*Ship HTML first, then enhance.* Every interactive part had a plain fallback. That made testing easy and the site never depended on WebAssembly loading.", mut v) }
+        v.li { v => rich("*Keep the old thing running until the new thing is proven.* The switch-over was boring, which is what you want.", mut v) }
+        v.li { v => rich("*A port is a safe first step, not the goal.* The rebuild taught me the tool. The game is the reason to use it.", mut v) }
+        v.li { v => rich("*Look at it yourself.* 47 automated checks passed, and the character was still broken on phones.", mut v) }
+    }
+    para("I used an AI coding assistant for most of this. It read Blood's docs and its agent skill, wrote most of the Blood code, ran the builds and browser tests in the Codespace, and checked the screenshots. I came up with the game, asked for the changes, and decided when it was ready to go live. I'd rather say that plainly than let the post suggest I hand-wrote a site in a three-week-old language.", mut v)
+    v.el("blockquote") { v => v.text("An early tool won't make something good on its own, but it does make you look at what you're building again.") }
+    v.p(class: "post-end") { v =>
+        v.text("The site is ")
+        v.link("https://manishlalwani0410.github.io/") { v => v.text("manishlalwani0410.github.io") }
+        v.text(", Blood is at ")
+        v.link("https://github.com/anomalyco/blood") { v => v.text("github.com/anomalyco/blood") }
+        v.text(", and blood-web is at ")
+        v.link("https://github.com/anomalyco/blood-web") { v => v.text("github.com/anomalyco/blood-web") }
+        v.text(".")
+    }
+}
+
 pub fn add_not_found(mut site: web.build.Site, a: Assets) {
     let head = head(Meta {
         title: "Not found - Manish Kumar Lalwani",
