@@ -3,7 +3,7 @@
 namespace pf.scene
 
 priv fn pct(x: f32) -> str {
-    "left:${x}%"
+    "--x:${x}%"
 }
 
 priv fn obj_class(o: u64) -> str {
