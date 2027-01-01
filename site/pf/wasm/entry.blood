@@ -1,10 +1,8 @@
-/// One WebAssembly file for every island on the home page.
+/// WebAssembly entry for the "9:00 AM" game island.
 namespace pf.wasm
 
 priv fn mounts(mut m: web.Mounts) {
-    m.mount(pf.terminal.app())
-    m.mount(pf.projects.app())
-    m.mount(pf.verses.app())
+    m.mount(pf.scene.app())
 }
 
 @export("bw_call")

@@ -1,0 +1,236 @@
+/// Rule and render tests for the "9:00 AM" game.
+namespace pf
+
+priv fn walk_to(mut s: pf.game.State, o: u64) {
+    s.x = pf.game.obj_x(o)
+}
+
+test "player walks, faces and stays inside the room" {
+    let s = pf.game.State {}
+    assert s.x == pf.game.SPAWN
+    pf.game.update(mut s, .Walk(1))
+    pf.game.update(mut s, .Tick)
+    assert s.x > pf.game.SPAWN
+    assert s.facing == 1
+    assert s.frame == 1u64
+    pf.game.update(mut s, .Walk(-1))
+    for _i in 0..200 { pf.game.update(mut s, .Tick) }
+    assert s.x == pf.game.MIN_X
+    assert s.facing == -1
+    pf.game.update(mut s, .Stop(-1))
+    assert s.walk == 0
+    pf.game.update(mut s, .Tick)
+    assert s.frame == 0u64
+    assert !pf.game.active(s)
+}
+
+test "stop only cancels the matching direction" {
+    let s = pf.game.State {}
+    pf.game.update(mut s, .Walk(1))
+    pf.game.update(mut s, .Stop(-1))
+    assert s.walk == 1
+}
+
+test "hit zones find the nearest object" {
+    let s = pf.game.State {}
+    assert pf.game.nearest(s) == pf.game.MONITOR
+    walk_to(mut s, pf.game.SHELF)
+    assert pf.game.nearest(s) == pf.game.SHELF
+    s.x = 40.0
+    assert pf.game.nearest(s) == 0u64
+    walk_to(mut s, pf.game.DEATH)
+    assert pf.game.nearest(s) != pf.game.DEATH
+}
+
+test "interacting opens a dialog, types it and collects the fragment" {
+    let s = pf.game.State {}
+    let e = pf.game.update(mut s, .Act)
+    assert e == pf.game.Effect.FocusSave
+    assert s.open == pf.game.MONITOR
+    assert pf.game.has(s, pf.game.MONITOR)
+    assert pf.game.typing(s)
+    pf.game.update(mut s, .Act)
+    assert !pf.game.typing(s)
+    assert s.typed == pf.game.line(s).len()
+    pf.game.update(mut s, .Act)
+    assert s.open == 0u64
+    assert pf.game.count(s) == 1u64
+}
+
+test "typewriter ticks to the end and walking is blocked while reading" {
+    let s = pf.game.State {}
+    walk_to(mut s, pf.game.SHELF)
+    pf.game.update(mut s, .Act)
+    pf.game.update(mut s, .Walk(1))
+    assert s.walk == 0
+    for _i in 0..100 { pf.game.update(mut s, .Tick) }
+    assert s.typed == pf.game.line(s).len()
+    assert !pf.game.active(s)
+}
+
+test "reduced motion shows dialog text instantly" {
+    let s = pf.game.State {}
+    pf.game.update(mut s, .Instant(true))
+    pf.game.update(mut s, .Act)
+    assert !pf.game.typing(s)
+}
+
+test "whiteboard has three pages" {
+    let s = pf.game.State {}
+    walk_to(mut s, pf.game.BOARD)
+    pf.game.update(mut s, .Act)
+    pf.game.update(mut s, .Page(2))
+    assert s.page == 2u64
+    pf.game.update(mut s, .Page(3))
+    assert s.page == 2u64
+}
+
+test "each coffee is one more XP" {
+    let s = pf.game.State {}
+    walk_to(mut s, pf.game.COFFEE)
+    pf.game.update(mut s, .Act)
+    pf.game.update(mut s, .Close)
+    pf.game.update(mut s, .Act)
+    assert s.xp == 2u64
+    assert pf.game.line(s).contains("Cup #2")
+}
+
+test "tapping an object walks there and interacts" {
+    let s = pf.game.State {}
+    pf.game.update(mut s, .Goto(pf.game.NOTICE))
+    assert s.target == pf.game.NOTICE
+    for _i in 0..200 { pf.game.update(mut s, .Tick) }
+    assert s.open == pf.game.NOTICE
+    assert s.target == 0u64
+    assert pf.game.has(s, pf.game.NOTICE)
+}
+
+test "leaving early loops back to the desk and keeps fragments" {
+    let s = pf.game.State {}
+    pf.game.update(mut s, .Act)
+    pf.game.update(mut s, .Close)
+    walk_to(mut s, pf.game.DOOR)
+    let e = pf.game.update(mut s, .Act)
+    assert e == pf.game.Effect.Save
+    assert s.loop_n == 2u64
+    assert s.glitch == pf.game.GLITCH_TICKS
+    assert s.x == pf.game.SPAWN
+    assert !s.ending
+    assert pf.game.has(s, pf.game.MONITOR)
+    pf.game.update(mut s, .Walk(1))
+    assert s.walk == 0
+    for _i in 0..pf.game.GLITCH_TICKS { pf.game.update(mut s, .Tick) }
+    assert s.glitch == 0u64
+}
+
+test "death appears from loop three or three fragments" {
+    let s = pf.game.State {}
+    assert !pf.game.death_here(s)
+    s.loop_n = 3u64
+    assert pf.game.death_here(s)
+    let t = pf.game.State {}
+    t.got = 7u64
+    assert pf.game.death_here(t)
+    t.got = 3u64
+    assert !pf.game.death_here(t)
+    walk_to(mut s, pf.game.DEATH)
+    assert pf.game.nearest(s) == pf.game.DEATH
+    pf.game.update(mut s, .Act)
+    assert s.open == pf.game.DEATH
+    let l = pf.game.line(s)
+    assert l.contains("Yesterday, I met Death")
+    assert l.contains("Projects")
+    assert l.contains("Blog")
+}
+
+test "ending unlocks only with all six fragments" {
+    let s = pf.game.State {}
+    s.got = 31u64
+    walk_to(mut s, pf.game.DOOR)
+    pf.game.update(mut s, .Act)
+    assert !s.ending
+    assert s.loop_n == 2u64
+    s.glitch = 0u64
+    s.got = pf.game.ALL
+    walk_to(mut s, pf.game.DOOR)
+    pf.game.update(mut s, .Act)
+    assert s.ending
+    assert !pf.game.death_here(s)
+    assert pf.game.missing(s).is_empty()
+}
+
+test "save round-trips and rejects junk" {
+    let s = pf.game.State {}
+    s.loop_n = 4u64
+    s.got = 21u64
+    s.xp = 3u64
+    let t = pf.game.State {}
+    assert pf.game.decode(mut t, pf.game.encode(s))
+    assert t.loop_n == 4u64
+    assert t.got == 21u64
+    assert t.xp == 3u64
+    assert !t.ending
+    let u = pf.game.State {}
+    assert !pf.game.decode(mut u, "")
+    assert !pf.game.decode(mut u, "v1.2.3")
+    assert !pf.game.decode(mut u, "v1.0.0.0.0")
+    assert !pf.game.decode(mut u, "v1.2.99.0.0")
+    assert !pf.game.decode(mut u, "v2.2.3.0.0")
+    assert !pf.game.decode(mut u, "v1.2.x.0.0")
+    assert u.loop_n == 1u64
+    s.got = pf.game.ALL
+    s.ending = true
+    assert pf.game.decode(mut u, pf.game.encode(s))
+    assert u.ending
+}
+
+test "play again resets progress" {
+    let s = pf.game.State {}
+    s.loop_n = 5u64
+    s.got = pf.game.ALL
+    s.ending = true
+    let e = pf.game.update(mut s, .Reset)
+    assert e == pf.game.Effect.Clear
+    assert s.loop_n == 1u64
+    assert s.got == 0u64
+    assert !s.ending
+}
+
+test "the window shows one verse per loop" {
+    let s = pf.game.State {}
+    assert pf.game.verse_idx(s) == 0u64
+    s.loop_n = 5u64
+    assert pf.content.verses()[pf.game.verse_idx(s)].hindi
+    s.loop_n = 6u64
+    assert pf.game.verse_idx(s) == 0u64
+}
+
+test "project filter narrows by skill" {
+    let ps = pf.content.projects()
+    let n = 0u64
+    for i in 0..ps.len() {
+        if pf.content.matches(ps[i], 2u64) { n += 1u64 }
+    }
+    assert n == 1u64
+    assert pf.content.matches(ps[0], 0u64)
+}
+
+test "scene renders the HUD and the room" {
+    let t = web.TestApp.new(pf.scene.app(), ())?
+    let h = t.render_html()
+    assert h.contains("LOOP #1")
+    assert h.contains("0/6")
+    assert h.contains("9:00 AM")
+    assert h.contains("/plain/")
+    t.send(.Act)
+    assert t.render_html().contains("Flagship builds")
+}
+
+test "scene shows the ending with contact links" {
+    let t = web.TestApp.new(pf.scene.app(), ())?
+    t.send(.Loaded("v1.3.63.0.1"))
+    let h = t.render_html()
+    assert h.contains("CURSE BROKEN")
+    assert h.contains(pf.content.EMAIL)
+    assert h.contains("Play again")
+}

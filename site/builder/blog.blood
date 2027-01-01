@@ -1,16 +1,6 @@
 /// Blog index, the first post, and the 404 page — same URLs and meta as the hand-written originals.
 namespace portfolio
 
-priv fn blog_nav(index: bool) -> Vec<NavLink> {
-    [
-        NavLink { href: "../#about", text: "About" },
-        NavLink { href: "../#projects", text: "Projects" },
-        NavLink { href: "../#opensource", text: "Open source" },
-        NavLink { href: "./", text: "Blog", current: index },
-        NavLink { href: "../#contact", text: "Contact" },
-    ]
-}
-
 pub fn add_blog_index(mut site: web.build.Site, a: Assets) {
     let desc = "Notes on data engineering, open source and the small habits that keep pipelines honest."
     let head = head(Meta {
@@ -21,27 +11,16 @@ pub fn add_blog_index(mut site: web.build.Site, a: Assets) {
     }, a)
     site.add_page("/blog/", head) { v =>
         skip(mut v)
-        nav("../", "Site", blog_nav(true), "../#contact", mut v)
+        topbar("blog", mut v)
         v.main(id: "main") { v =>
-            v.section(class: "section reveal") { v =>
+            v.section(class: "pl-sec blog") { v =>
                 v.p(class: "sec") { v => v.text("// BLOG") }
                 v.h2 { v => v.text("Notes") }
                 v.p(class: "sub") { v => v.text("Data engineering, open source, and the small habits that keep pipelines honest.") }
-                v.ul(class: "posts") { v =>
-                    v.li { v =>
-                        v.link("first-apache-pr.html") { v =>
-                            v.el("time") { v =>
-                                v.attr("datetime", "2026-12-27")
-                                v.text("27 DEC 2026")
-                            }
-                            v.h3 { v => v.text("My first PR to an Apache project") }
-                            v.p { v => v.text("I nearly took an issue that had just been given to someone else. Asking first is how it got merged.") }
-                        }
-                    }
-                }
+                post_list(mut v)
             }
         }
-        footer({ v => v.span { v => v.text("Built in Blood with blood-web · hosted on GitHub Pages") } }, mut v)
+        foot(mut v)
     }
 }
 
@@ -60,7 +39,7 @@ pub fn add_first_post(mut site: web.build.Site, a: Assets) {
     }, a)
     site.add_page("/blog/first-apache-pr.html", head) { v =>
         skip(mut v)
-        nav("../", "Site", blog_nav(false), "../#contact", mut v)
+        topbar("blog", mut v)
         v.main(id: "main") { v =>
             v.el("article", class: "post") { v =>
                 v.p(class: "sec") { v => v.text("// BLOG · OPEN SOURCE") }
@@ -75,7 +54,7 @@ pub fn add_first_post(mut site: web.build.Site, a: Assets) {
                 v.div(class: "post-body") { v => post_body(mut v) }
             }
         }
-        footer({ v => v.link("./") { v => v.text("← All posts") } }, mut v)
+        foot(mut v)
     }
 }
 
@@ -115,31 +94,27 @@ priv fn post_body(mut v: web.View<()>) {
 
 pub fn add_not_found(mut site: web.build.Site, a: Assets) {
     let head = head(Meta {
-        title: "Not found — Manish Kumar Lalwani",
+        title: "Not found - Manish Kumar Lalwani",
         description: "This page doesn't exist.",
-        og_title: "Not found — Manish Kumar Lalwani",
+        og_title: "Not found - Manish Kumar Lalwani",
         og_description: "This page doesn't exist.",
         noindex: true,
     }, a)
     site.add_page("/404.html", head, in_sitemap: false) { v =>
         skip(mut v)
-        nav("/", "Site", [
-            NavLink { href: "/#about", text: "About" },
-            NavLink { href: "/#projects", text: "Projects" },
-            NavLink { href: "/blog/", text: "Blog" },
-            NavLink { href: "/#contact", text: "Contact" },
-        ], "/#contact", mut v)
-        v.main(id: "main") { v =>
-            v.section(class: "section") { v =>
-                v.p(class: "sec") { v => v.text("// 404 · NOT_FOUND") }
-                v.h2 { v => v.text("Nothing at this path.") }
-                v.p(class: "sub") { v => v.text("The link may be old, or the page moved. Everything is still reachable from the home page.") }
-                v.div(class: "cta") { v =>
-                    v.link("/", class: "btn primary") { v => v.text("Go home →") }
+        topbar("", mut v)
+        v.main(id: "main", class: "lost") { v =>
+            v.section(class: "pl-sec") { v =>
+                v.p(class: "kicker") { v => v.text("404 · OUT OF BOUNDS") }
+                v.h1 { v => v.text("You wandered off the loop…") }
+                v.p { v => v.text("There is no room here, only the hum of an empty corridor. The clock still says 9:00 AM. Head back to the desk and try another door.") }
+                v.p(class: "cta") { v =>
+                    v.link("/", class: "btn primary") { v => v.text("↺ Back to the desk") }
+                    v.link("/plain/", class: "btn") { v => v.text("Plain view") }
                     v.link("/blog/", class: "btn") { v => v.text("Read the blog") }
                 }
             }
         }
-        footer({ v => v.span { v => v.text("Built in Blood with blood-web · hosted on GitHub Pages") } }, mut v)
+        foot(mut v)
     }
 }

@@ -1,4 +1,4 @@
-/// wasm32 entry: exports one `bw_call` that serves all three portfolio islands.
+/// wasm32 entry: exports one `bw_call` that serves the game island.
 Package {
     name: "pf.wasm"
     src: "."

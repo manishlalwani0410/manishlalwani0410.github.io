@@ -1,0 +1,517 @@
+/// "9:00 AM" island: draws the office, HUD, dialogs and rooftop ending from `pf.game.State`,
+/// and wires keyboard, timer, storage and clipboard to the pure rules.
+namespace pf.scene
+
+priv fn pct(x: f32) -> str {
+    "left:${x}%"
+}
+
+priv fn obj_class(o: u64) -> str {
+    if o == pf.game.MONITOR { "monitor" }
+    else if o == pf.game.BOARD { "board" }
+    else if o == pf.game.SHELF { "shelf" }
+    else if o == pf.game.COFFEE { "coffee" }
+    else if o == pf.game.WINDOW { "window" }
+    else if o == pf.game.NOTICE { "notice" }
+    else if o == pf.game.DOOR { "door" }
+    else { "death" }
+}
+
+priv fn title(o: u64) -> str {
+    if o == pf.game.MONITOR { "Flagship builds" }
+    else if o == pf.game.BOARD { "The whiteboard" }
+    else if o == pf.game.SHELF { "Guild of Apache" }
+    else if o == pf.game.COFFEE { "Toolbox, brewed" }
+    else if o == pf.game.WINDOW { "Off the clock" }
+    else if o == pf.game.NOTICE { "Notice board" }
+    else { "A cloaked figure" }
+}
+
+priv fn ext<M>(href: str, cls: str, text: str, mut v: web.View<M>) {
+    v.link(href, class: cls) { v =>
+        v.attr("target", "_blank")
+        v.attr("rel", "noopener")
+        v.text(text)
+    }
+}
+
+priv fn hud(s: pf.game.State, mut v: web.View<pf.game.Msg>) {
+    v.header(class: "hud") { v =>
+        v.p(class: "hud-loop", role: "status") { v => v.text("LOOP #${s.loop_n}") }
+        v.p(class: "hud-frag", label: "Fragments found") { v =>
+            v.span(class: "pips", decorative: true) { v =>
+                for o in 1u64..=pf.game.FRAGMENTS {
+                    v.el("i", class: if pf.game.has(s, o) { "pip on" } else { "pip" }, title: pf.game.fragment(o)) { _ => }
+                }
+            }
+            v.text("${pf.game.count(s)}/6")
+        }
+        v.p(class: "hud-clock") { v => v.text(if s.ending { "5:47 PM · MONDAY" } else { "9:00 AM · MONDAY" }) }
+        v.link("/plain/", class: "hud-skip") { v => v.text("Skip the game →") }
+    }
+}
+
+priv fn prop(s: pf.game.State, o: u64, mut v: web.View<pf.game.Msg>) {
+    let found = pf.game.has(s, o)
+    let what = if pf.game.is_fragment(o) {
+        if found { "${pf.game.name(o)}: ${pf.game.fragment(o)} (found)" } else { "${pf.game.name(o)}: a fragment" }
+    } else { pf.game.name(o) }
+    let cls = "obj obj-${obj_class(o)}"
+    v.el("button", class: cls, label: what) { v =>
+        v.attr("type", "button")
+        v.attr("style", pct(pf.game.obj_x(o)))
+        if found { v.class("found") }
+        if s.target == o { v.class("is-target") }
+        v.on_click(.Goto(o))
+        v.span(class: "art", decorative: true) { v =>
+            if o == pf.game.WINDOW {
+                v.span(class: "rain") { _ => }
+            } else if o == pf.game.MONITOR {
+                v.span(class: "screen") { v => v.text("OK") }
+            }
+        }
+        v.span(class: "tag", decorative: true) { v => v.text(pf.game.name(o)) }
+    }
+}
+
+priv fn player(s: pf.game.State, mut v: web.View<pf.game.Msg>) {
+    v.div(class: "pc", decorative: true) { v =>
+        v.attr("style", pct(s.x))
+        if s.facing < 0 { v.class("face-l") }
+        if s.frame > 0u64 { v.class("walk-${(s.frame / 3u64) % 4u64}") }
+        v.span(class: "pc-sprite") { _ => }
+    }
+}
+
+priv fn room(s: pf.game.State, mut v: web.View<pf.game.Msg>) {
+    v.div(class: "room", role: "group", label: "The office. Walk to an object and interact.") { v =>
+        v.div(class: "wall", decorative: true) { v =>
+            v.span(class: "clock") { v => v.text("9:00") }
+            v.span(class: "plate") { v =>
+                v.el("b") { v => v.text("MANISH LALWANI") }
+                v.text(" Data Platform Engineer")
+            }
+        }
+        v.div(class: "floor", decorative: true) { _ => }
+        for o in 1u64..=pf.game.DOOR {
+            prop(s, o, mut v)
+        }
+        if pf.game.death_here(s) {
+            prop(s, pf.game.DEATH, mut v)
+        }
+        player(s, mut v)
+        let n = pf.game.nearest(s)
+        if n != 0u64 && s.open == 0u64 && s.glitch == 0u64 {
+            v.p(class: "prompt", decorative: true) { v =>
+                v.attr("style", pct(pf.game.obj_x(n)))
+                v.el("kbd") { v => v.text("E") }
+                v.text(" ${pf.game.name(n)}")
+            }
+        }
+    }
+}
+
+priv fn controls(mut v: web.View<pf.game.Msg>) {
+    v.div(class: "pad", role: "group", label: "Touch controls") { v =>
+        pad_btn(-1, "◀", "Walk left", mut v)
+        pad_btn(1, "▶", "Walk right", mut v)
+        v.el("button", class: "pad-act", label: "Interact") { v =>
+            v.attr("type", "button")
+            v.on_click(.Act)
+            v.text("ACT")
+        }
+    }
+    v.p(class: "keys") { v =>
+        v.el("kbd") { v => v.text("← →") }
+        v.text(" or ")
+        v.el("kbd") { v => v.text("A D") }
+        v.text(" walk · ")
+        v.el("kbd") { v => v.text("E") }
+        v.text(" / ")
+        v.el("kbd") { v => v.text("Space") }
+        v.text(" interact · or tap anything. Leave by the door and the day starts over.")
+    }
+}
+
+priv fn pad_btn(d: i64, glyph: str, label: str, mut v: web.View<pf.game.Msg>) {
+    v.el("button", class: "pad-btn", label: label) { v =>
+        v.attr("type", "button")
+        v.on(web.POINTER_DOWN, prevent: true) { _ => .Some(.Walk(d)) }
+        v.on(web.POINTER_UP) { _ => .Some(.Stop(d)) }
+        v.on(web.POINTER_LEAVE) { _ => .Some(.Stop(d)) }
+        v.on(web.POINTER_CANCEL) { _ => .Some(.Stop(d)) }
+        v.text(glyph)
+    }
+}
+
+priv fn projects_body(s: pf.game.State, mut v: web.View<pf.game.Msg>) {
+    let fs = pf.content.filters()
+    v.div(class: "filters", role: "group", label: "Filter projects by skill") { v =>
+        for i in 0..fs.len() {
+            let on = s.filter == i
+            v.el("button", class: if on { "chip on" } else { "chip" }) { v =>
+                v.attr("type", "button")
+                v.attr("aria-pressed", if on { "true" } else { "false" })
+                v.on_click(.Filter(i))
+                v.text(fs[i])
+            }
+        }
+    }
+    let ps = pf.content.projects()
+    v.div(class: "cards") { v =>
+        for i in 0..ps.len() {
+            let p = ps[i]
+            if pf.content.matches(p, s.filter) {
+                let k = "p${i}"
+                v.el("article", class: "card", key: k) { v =>
+                    v.p(class: "kicker") { v => v.text(p.kicker) }
+                    v.h3 { v =>
+                        v.text(p.title)
+                        if !p.title_em.is_empty() {
+                            v.text(" ")
+                            v.em { v => v.text(p.title_em) }
+                        }
+                    }
+                    v.p { v => v.text(p.body) }
+                    chips(p.chips, mut v)
+                    if !p.link.is_empty() {
+                        ext(p.link, "more", "View on GitHub ↗", mut v)
+                    } else if !p.note.is_empty() {
+                        v.p(class: "note") { v => v.text(p.note) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+priv fn board_body(s: pf.game.State, mut v: web.View<pf.game.Msg>) {
+    if s.page == 0u64 {
+        v.p(class: "lead") { v => v.text(pf.content.LEAD) }
+        let ps = pf.content.about()
+        for i in 0..ps.len() {
+            v.p { v => rich(ps[i], mut v) }
+        }
+        v.p(class: "quote") { v => v.text(pf.content.QUOTE) }
+        v.ul(class: "pillars") { v =>
+            let ls = pf.content.pillars()
+            for i in 0..ls.len() {
+                v.li { v =>
+                    v.el("b") { v => v.text(ls[i].n) }
+                    v.el("strong") { v => v.text(ls[i].h) }
+                    v.text(" ${ls[i].p}")
+                }
+            }
+        }
+        v.p(class: "note") { v => rich(pf.content.EDU, mut v) }
+    } else if s.page == 1u64 {
+        let js = pf.content.jobs()
+        for i in 0..js.len() {
+            let j = js[i]
+            v.el("article", class: "job") { v =>
+                v.p(class: if j.now { "kicker now" } else { "kicker" }) { v => v.text(j.tag) }
+                v.h3 { v => v.text(j.title) }
+                v.p(class: "org") { v => v.text(j.org) }
+                v.ul { v =>
+                    for k in 0..j.items.len() {
+                        v.li { v => rich(j.items[k], mut v) }
+                    }
+                }
+                chips(j.skills, mut v)
+            }
+        }
+    } else {
+        v.h3 { v => v.text("Numbers that moved") }
+        v.ul(class: "metrics") { v =>
+            let ms = pf.content.metrics()
+            for i in 0..ms.len() {
+                v.li { v =>
+                    v.el("strong") { v => v.text(ms[i].value) }
+                    v.span { v => v.text(ms[i].label) }
+                }
+            }
+        }
+    }
+    let labels = ["Profile", "Experience", "Impact"]
+    v.div(class: "pages", role: "group", label: "Whiteboard pages") { v =>
+        for i in 0..labels.len() {
+            let on = s.page == i
+            v.el("button", class: if on { "chip on" } else { "chip" }) { v =>
+                v.attr("type", "button")
+                v.attr("aria-pressed", if on { "true" } else { "false" })
+                v.on_click(.Page(i))
+                v.text(labels[i])
+            }
+        }
+    }
+}
+
+priv fn shelf_body(mut v: web.View<pf.game.Msg>) {
+    v.p { v => v.text(pf.content.OSS_SUB) }
+    v.ul(class: "spines") { v =>
+        let ls = pf.content.open_source()
+        for i in 0..ls.len() {
+            v.li { v =>
+                v.link(ls[i].href) { v =>
+                    v.attr("target", "_blank")
+                    v.attr("rel", "noopener")
+                    v.el("b") { v => v.text(ls[i].name) }
+                    v.text(" ${ls[i].what}")
+                }
+            }
+        }
+    }
+}
+
+priv fn coffee_body(s: pf.game.State, mut v: web.View<pf.game.Msg>) {
+    let gs = pf.content.skills()
+    let lvl = if s.xp > gs.len() { gs.len() } else { s.xp }
+    v.div(class: "xp") { v =>
+        v.span { v => v.text("XP ${s.xp}") }
+        v.div(class: "bar", role: "progressbar", label: "Skill XP") { v =>
+            v.attr("aria-valuemin", "0")
+            v.attr("aria-valuemax", "${gs.len()}")
+            v.attr("aria-valuenow", "${lvl}")
+            let cls = "fill lvl-${lvl}"
+            v.span(class: cls) { _ => }
+        }
+        v.span { v => v.text(if lvl < gs.len() { "Another cup brews the next group" } else { "Fully caffeinated" }) }
+    }
+    v.div(class: "skills") { v =>
+        for i in 0..gs.len() {
+            v.div(class: if i < lvl { "skill brewed" } else { "skill" }) { v =>
+                v.h3 { v => v.text(gs[i].h) }
+                chips(gs[i].items, mut v)
+            }
+        }
+    }
+}
+
+priv fn window_body(s: pf.game.State, mut v: web.View<pf.game.Msg>) {
+    let vs = pf.content.verses()
+    let it = vs[pf.game.verse_idx(s)]
+    v.el("blockquote", class: "verse") { v =>
+        if it.hindi { v.attr("lang", "hi-Latn") }
+        v.text(it.a)
+        v.void_tag("br")
+        v.text(it.b)
+    }
+    v.p(class: "note") { v => v.text("${pf.content.VERSES_SUB} A new line each loop (${pf.game.verse_idx(s) + 1} of ${vs.len()}).") }
+    ext(pf.content.IG, "more", "More at @takenbypoet ↗", mut v)
+}
+
+priv fn notice_body(mut v: web.View<pf.game.Msg>) {
+    let ps = pf.content.posts()
+    v.ul(class: "posts") { v =>
+        for i in 0..ps.len() {
+            v.li { v =>
+                v.link(ps[i].href) { v =>
+                    v.el("time") { v =>
+                        v.attr("datetime", ps[i].date)
+                        v.text(ps[i].date_label)
+                    }
+                    v.el("strong") { v => v.text(ps[i].title) }
+                    v.span { v => v.text(ps[i].summary) }
+                }
+            }
+        }
+    }
+    v.link("/blog/", class: "more") { v => v.text("All posts →") }
+}
+
+priv fn dialog(s: pf.game.State, mut v: web.View<pf.game.Msg>) {
+    let o = s.open
+    let l = pf.game.line(s)
+    let n = if s.typed > l.len() { l.len() } else { s.typed }
+    let cls = "dialog dlg-${obj_class(o)}"
+    let t = title(o)
+    v.section(class: cls, role: "dialog", label: t) { v =>
+        v.div(class: "dlg-head") { v =>
+            v.h2 { v => v.text(title(o)) }
+            v.el("button", class: "dlg-close", label: "Close") { v =>
+                v.attr("type", "button")
+                v.on_click(.Close)
+                v.text("✕")
+            }
+        }
+        v.p(class: "type", decorative: true) { v =>
+            v.text(l[0..n].clone())
+            if n < l.len() { v.span(class: "caret") { v => v.text("▍") } }
+        }
+        v.p(class: "sr", role: "status") { v => v.text(l) }
+        if n < l.len() {
+            v.button("skip", "Skip ▸", .Act, class: "chip")
+        } else {
+            v.div(class: "dlg-body") { v =>
+                if o == pf.game.MONITOR { projects_body(s, mut v) }
+                else if o == pf.game.BOARD { board_body(s, mut v) }
+                else if o == pf.game.SHELF { shelf_body(mut v) }
+                else if o == pf.game.COFFEE { coffee_body(s, mut v) }
+                else if o == pf.game.WINDOW { window_body(s, mut v) }
+                else if o == pf.game.NOTICE { notice_body(mut v) }
+            }
+        }
+    }
+}
+
+priv fn glitch(s: pf.game.State, mut v: web.View<pf.game.Msg>) {
+    v.div(class: "glitch", role: "alert") { v =>
+        v.p(class: "glitch-big") { v => v.text("LOOP #${s.loop_n} · 9:00 AM") }
+        v.p { v => v.text("You left too early. The clock ticks back and you wake at your desk. Fragments kept: ${pf.game.count(s)}/6.") }
+    }
+}
+
+priv fn ending(s: pf.game.State, mut v: web.View<pf.game.Msg>) {
+    v.section(class: "rooftop", label: "Rooftop") { v =>
+        v.div(class: "sun", decorative: true) { _ => }
+        v.div(class: "skyline", decorative: true) { _ => }
+        v.div(class: "end-card") { v =>
+            v.p(class: "kicker") { v => v.text("5:47 PM · THE ROOFTOP") }
+            v.h2 { v => v.text("CURSE BROKEN") }
+            v.p { v =>
+                v.text("Six fragments, ${s.loop_n} ")
+                v.text(if s.loop_n == 1u64 { "loop" } else { "loops" })
+                v.text(". Monday finally ends. If you want a pipeline people can trust, let's talk.")
+            }
+            v.div(class: "contact") { v =>
+                v.link("mailto:${pf.content.EMAIL}", class: "btn primary") { v => v.text(pf.content.EMAIL) }
+                v.el("button", class: "btn copy", label: "Copy email address") { v =>
+                    v.attr("type", "button")
+                    v.on_click(.CopyEmail)
+                    v.text(if s.copied { "Copied ✓" } else { "Copy email" })
+                }
+                ext(pf.content.LI, "btn", "LinkedIn ↗", mut v)
+                ext(pf.content.GH, "btn", "GitHub ↗", mut v)
+                ext(pf.content.IG, "btn", "Instagram @takenbypoet ↗", mut v)
+                v.link("/blog/", class: "btn") { v => v.text("Blog") }
+            }
+            v.el("button", class: "btn again") { v =>
+                v.attr("type", "button")
+                v.on_click(.Reset)
+                v.text("↺ Play again")
+            }
+        }
+    }
+}
+
+pub fn draw(s: pf.game.State, mut v: web.View<pf.game.Msg>) {
+    v.div(class: "game") { v =>
+        if s.glitch > 0u64 { v.class("is-glitch") }
+        if s.ending { v.class("is-ending") }
+        if s.open != 0u64 { v.class("is-reading") }
+        hud(s, mut v)
+        if s.ending {
+            ending(s, mut v)
+        } else {
+            room(s, mut v)
+            controls(mut v)
+            if s.open != 0u64 { dialog(s, mut v) }
+            if s.glitch > 0u64 { glitch(s, mut v) }
+        }
+    }
+}
+
+priv fn apply(s: pf.game.State, e: pf.game.Effect, mut c: web.Cmds<pf.game.Msg>) {
+    match e {
+        .None => {},
+        .Save => c.storage_set(pf.game.SAVE_KEY, pf.game.encode(s)),
+        .Focus => c.focus_target(.Select(".dlg-close")),
+        .FocusSave => {
+            c.storage_set(pf.game.SAVE_KEY, pf.game.encode(s))
+            c.focus_target(.Select(".dlg-close"))
+        },
+        .Copy => c.clipboard_write(pf.content.EMAIL),
+        .Clear => c.storage_remove(pf.game.SAVE_KEY),
+    }
+}
+
+pub fn on(mut s: pf.game.State, move msg: pf.game.Msg, mut c: web.Cmds<pf.game.Msg>) {
+    let e = pf.game.update(mut s, move msg)
+    apply(s, e, mut c)
+}
+
+priv fn key_down(move ev: web.WindowKeyEvent) -> pf.game.Msg {
+    let k = ev.key
+    if ev.in_editable || k.ctrl || k.alt || k.meta { return .Noop }
+    match k.key {
+        "ArrowLeft" | "a" | "A" => .Walk(-1),
+        "ArrowRight" | "d" | "D" => .Walk(1),
+        "e" | "E" => if k.repeat { .Noop } else { .Act },
+        " " | "Enter" => if k.repeat || ev.in_control { .Noop } else { .Act },
+        "Escape" => .Close,
+        _ => .Noop,
+    }
+}
+
+priv fn key_up(move ev: web.WindowKeyEvent) -> pf.game.Msg {
+    match ev.key.key {
+        "ArrowLeft" | "a" | "A" => .Stop(-1),
+        "ArrowRight" | "d" | "D" => .Stop(1),
+        _ => .Noop,
+    }
+}
+
+pub fn listen(s: pf.game.State, mut sub: web.Subs<pf.game.Msg>) {
+    sub.storage(pf.game.SAVE_KEY) { move t => .Loaded(t ?? "") }
+    sub.window_key("down", key_down)
+    sub.window_key("up", web.WindowKeyOptions { keyup: true }, key_up)
+    sub.media("(prefers-reduced-motion: reduce)") { on => .Instant(on) }
+    if pf.game.active(s) {
+        sub.every("tick", std.time.millis(40), .Tick)
+    }
+}
+
+pub fn mount(mut s: pf.game.State, env: web.Env, mut c: web.Cmds<pf.game.Msg>) {
+    if !(env.motion is .Full) { s.instant = true }
+    c.storage_get(pf.game.SAVE_KEY)
+}
+
+pub fn app() -> web.App<pf.game.State, pf.game.Msg> {
+    web.App.new("nine-am", draw, on).listen(listen).on_mount(mount)
+}
+
+priv fn mark_kind(c: u8) -> u8 {
+    if c == 42u8 { 1u8 } else if c == 96u8 { 2u8 } else if c == 126u8 { 3u8 } else if c == 124u8 { 4u8 } else { 0u8 }
+}
+
+priv fn emit(t: str, mode: u8, mut v: web.View<pf.game.Msg>) {
+    if t.is_empty() { return }
+    if mode == 1u8 {
+        v.el("b") { v => v.text(t) }
+    } else if mode == 2u8 {
+        v.code { v => v.text(t) }
+    } else if mode == 3u8 {
+        v.em { v => v.text(t) }
+    } else {
+        v.text(t)
+    }
+}
+
+/// Tiny inline markup: `*bold*`, `` `code` ``, `~em~`, and `|` for a line break.
+priv fn rich(s: str, mut v: web.View<pf.game.Msg>) {
+    let start = 0u64
+    let mode = 0u8
+    for i in 0..s.len() {
+        let k = mark_kind(s.byte(i))
+        if k != 0u8 {
+            emit(s[start..i].clone(), mode, mut v)
+            if k == 4u8 {
+                v.el("br") { _ => }
+            } else if mode == k {
+                mode = 0u8
+            } else {
+                mode = k
+            }
+            start = i + 1
+        }
+    }
+    emit(s[start..s.len()].clone(), mode, mut v)
+}
+
+priv fn chips(items: Vec<str>, mut v: web.View<pf.game.Msg>) {
+    v.p(class: "chips") { v =>
+        for i in 0..items.len() {
+            v.span { v => v.text(items[i]) }
+        }
+    }
+}

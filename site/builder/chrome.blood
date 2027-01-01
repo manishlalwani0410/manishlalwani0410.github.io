@@ -1,10 +1,8 @@
-/// Shared page chrome for the portfolio: `<head>`, nav, theme switch and footer.
+/// Shared page chrome: `<head>`, the top bar and the footer, in the "9:00 AM" pixel look.
 namespace portfolio
 
 pub struct Assets {
     pub css: str
-    /// Scroll reveal + impact count-up (plain JS, no WASM).
-    pub js: str
     pub wasm: str
 }
 
@@ -21,10 +19,8 @@ pub struct Meta {
     pub noindex: bool = false
 }
 
-priv const FONTS: str = "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap"
-
-/// Applies a remembered theme before first paint (blood-tap restores it only after paint).
-priv const THEME_BOOT: str = "try{var t=localStorage.getItem(\"bw:data-theme\");if(t===\"light\"||t===\"dark\")document.documentElement.setAttribute(\"data-theme\",t)}catch(e){}"
+/// Without JavaScript the game can't run, so the home page shows its plain content instead.
+priv const NOSCRIPT_CSS: str = "<style>.game-shell{display:none!important}.js-only{display:none!important}</style>"
 
 /// Open Graph tags use `property=`, matching the pages Medium and social cards already index.
 priv fn prop(name: str, content: str) -> web.Head.Tag {
@@ -39,19 +35,15 @@ pub fn head(m: Meta, a: Assets) -> web.Head {
     more.push(prop("og:description", m.og_description))
     if !m.og_url.is_empty() { more.push(prop("og:url", m.og_url)) }
     if !m.published.is_empty() { more.push(prop("article:published_time", m.published)) }
-    more.push(web.Head.Tag.link("preconnect", "https://fonts.googleapis.com"))
-    more.push(web.Head.Tag.attr(web.Head.Tag.link("preconnect", "https://fonts.gstatic.com"), "crossorigin", ""))
-    more.push(web.Head.Tag { kind: "script", attrs: [], body: THEME_BOOT })
-    more.push(web.Head.Tag { kind: "noscript", attrs: [], body: "<style>[data-bw-panel-group][hidden]{display:block!important}.reveal{opacity:1!important;transform:none!important}.tabs,.filters,.filter-status,.carousel-bar,.copy,.term-wrap{display:none!important}</style>" })
-    more.push(web.Head.Tag.script(a.js, true))
+    more.push(web.Head.Tag { kind: "noscript", attrs: [], body: NOSCRIPT_CSS })
     web.Head {
         title: m.title,
         description: m.description,
         canonical: m.canonical,
         icons: web.Icons { svg: "/favicon.svg" },
-        color_scheme: "dark light",
-        theme_color: "#07090d",
-        styles: [FONTS, a.css.clone()],
+        color_scheme: "dark",
+        theme_color: "#14101f",
+        styles: [a.css.clone()],
         noindex: m.noindex,
         more: move more,
     }
@@ -69,58 +61,41 @@ pub fn ext_text(href: str, cls: str, text: str, mut v: web.View<()>) {
     ext(href, cls, mut v) { v => v.text(text) }
 }
 
-priv fn theme_switch(mut v: web.View<()>) {
-    v.div(class: "theme", role: "group", label: "Colour theme") { v =>
-        v.tap_button(.DocAttr { name: "data-theme", value: "dark", remember: true }, class: "theme-btn theme-dark", label: "Dark theme") { v =>
-            v.text("◐ Dark")
+priv fn top_link(href: str, text: str, current: bool, mut v: web.View<()>) {
+    v.link(href) { v =>
+        if current { v.attr("aria-current", "page") }
+        v.text(text)
+    }
+}
+
+/// `current` is one of "play", "plain", "blog" (or "" for none).
+pub fn topbar(current: str, mut v: web.View<()>) {
+    v.header(class: "topbar") { v =>
+        v.link("/", class: "logo", label: "Home: play 9:00 AM") { v =>
+            v.span(class: "logo-clock", decorative: true) { _ => }
+            v.text("9:00 AM")
         }
-        v.tap_button(.DocAttr { name: "data-theme", value: "light", remember: true }, class: "theme-btn theme-light", label: "Light theme") { v =>
-            v.text("◑ Light")
+        v.nav(label: "Site") { v =>
+            top_link("/", "Play", current == "play", mut v)
+            top_link("/plain/", "Plain view", current == "plain", mut v)
+            top_link("/blog/", "Blog", current == "blog", mut v)
+            top_link("/plain/#contact", "Contact", false, mut v)
         }
     }
 }
 
-pub struct NavLink {
-    pub href: str
-    pub text: str
-    pub current: bool = false
-}
-
-pub fn nav(home: str, nav_label: str, links: Vec<NavLink>, contact: str, mut v: web.View<()>) {
-    v.header(class: "nav", id: "top") { v =>
-        v.link(home, class: "logo", label: "Home") { v =>
-            v.text("ML")
-            v.span { v => v.text(".") }
-        }
-        v.nav(label: nav_label) { v =>
-            for i in 0..links.len() {
-                let l = links[i]
-                v.link(l.href) { v =>
-                    if l.current { v.attr("aria-current", "page") }
-                    v.text(l.text)
-                }
-            }
-        }
-        theme_switch(mut v)
-        v.link(contact, class: "status") { v =>
-            v.el("i", decorative: true) { _ => }
-            v.text("Open to talk")
-        }
-    }
-}
-
-pub fn footer(middle: (mut web.View<()>) -> (), mut v: web.View<()>) {
+pub fn foot(mut v: web.View<()>) {
     v.footer(class: "foot") { v =>
-        v.div(class: "foot-row") { v =>
-            v.span { v =>
-                v.text("© ")
-                v.span(id: "year") { v => v.text("2026") }
-                v.text(" Manish Kumar Lalwani")
-            }
-            middle(mut v)
-            v.link("#top") { v => v.text("Back to top ↑") }
+        v.p { v =>
+            v.text("© 2027 ${pf.content.NAME} · built in Blood with blood-web · every pixel drawn in CSS")
         }
-        v.p(class: "giant", decorative: true) { v => v.text("MANISH LALWANI") }
+        v.p { v =>
+            ext_text(pf.content.GH, "", "GitHub", mut v)
+            v.text(" · ")
+            ext_text(pf.content.LI, "", "LinkedIn", mut v)
+            v.text(" · ")
+            ext_text(pf.content.IG, "", "@takenbypoet", mut v)
+        }
     }
 }
 

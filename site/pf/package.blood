@@ -1,4 +1,4 @@
-/// Pure portfolio islands (terminal, project filter, verse carousel) shared by SSR and wasm.
+/// Portfolio content and the "9:00 AM" game (rules + island), shared by SSR and wasm.
 Package {
     name: "pf"
     src: "."

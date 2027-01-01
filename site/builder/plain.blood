@@ -1,0 +1,237 @@
+/// `/plain/`: every piece of portfolio content on one fast page, for recruiters, search engines
+/// and anyone who would rather read than play. The home page's `<noscript>` reuses it.
+namespace portfolio
+
+priv fn sec_head(id: str, kicker: str, h: str, mut v: web.View<()>) {
+    v.p(class: "kicker") { v => v.text(kicker) }
+    v.h2 { v =>
+        v.attr("id", id)
+        v.text(h)
+    }
+}
+
+priv fn plain_hero(mut v: web.View<()>) {
+    v.section(class: "pl-hero") { v =>
+        v.p(class: "kicker") { v => v.text("PORTFOLIO · DATA PLATFORM ENGINEERING · MUMBAI") }
+        v.h1 { v => v.text(pf.content.NAME) }
+        v.p(class: "role") { v => v.text(pf.content.ROLE) }
+        v.p(class: "lead") { v => v.text(pf.content.LEAD) }
+        v.p(class: "cta") { v =>
+            v.link("/", class: "btn primary js-only") { v => v.text("▶ Play 9:00 AM") }
+            v.link("#contact", class: "btn") { v => v.text("Contact") }
+            ext_text(pf.content.GH, "btn", "GitHub ↗", mut v)
+            ext_text(pf.content.LI, "btn", "LinkedIn ↗", mut v)
+        }
+    }
+}
+
+priv fn plain_about(mut v: web.View<()>) {
+    v.section(class: "pl-sec") { v =>
+        sec_head("about", "01 · PROFILE", "Engineer profile & philosophy", mut v)
+        let ps = pf.content.about()
+        for i in 0..ps.len() { para(ps[i], mut v) }
+        para_c("quote", pf.content.QUOTE, mut v)
+        v.ul(class: "pillars") { v =>
+            let ls = pf.content.pillars()
+            for i in 0..ls.len() {
+                v.li { v =>
+                    v.el("b") { v => v.text(ls[i].n) }
+                    v.el("strong") { v => v.text(ls[i].h) }
+                    v.text(" ${ls[i].p}")
+                }
+            }
+        }
+        para_c("note", pf.content.EDU, mut v)
+    }
+}
+
+priv fn plain_experience(mut v: web.View<()>) {
+    v.section(class: "pl-sec") { v =>
+        sec_head("experience", "02 · EXPERIENCE", "Where I'm building", mut v)
+        let js = pf.content.jobs()
+        for i in 0..js.len() {
+            let j = js[i]
+            v.el("article", class: "job") { v =>
+                v.p(class: if j.now { "kicker now" } else { "kicker" }) { v => v.text(j.tag) }
+                v.h3 { v => v.text(j.title) }
+                v.p(class: "org") { v => v.text(j.org) }
+                v.ul { v =>
+                    for k in 0..j.items.len() {
+                        v.li { v => rich(j.items[k], mut v) }
+                    }
+                }
+                chips(j.skills, mut v)
+            }
+        }
+    }
+}
+
+priv fn plain_impact(mut v: web.View<()>) {
+    v.section(class: "pl-sec") { v =>
+        sec_head("impact", "03 · IMPACT", "Numbers that moved", mut v)
+        v.ul(class: "metrics") { v =>
+            let ms = pf.content.metrics()
+            for i in 0..ms.len() {
+                v.li { v =>
+                    v.el("strong") { v => v.text(ms[i].value) }
+                    v.span { v => v.text(ms[i].label) }
+                }
+            }
+        }
+    }
+}
+
+priv fn plain_projects(mut v: web.View<()>) {
+    v.section(class: "pl-sec") { v =>
+        sec_head("projects", "04 · PROJECTS", "Flagship builds", mut v)
+        v.div(class: "cards") { v =>
+            let ps = pf.content.projects()
+            for i in 0..ps.len() {
+                let p = ps[i]
+                v.el("article", class: "card") { v =>
+                    v.p(class: "kicker") { v => v.text(p.kicker) }
+                    v.h3 { v =>
+                        v.text(p.title)
+                        if !p.title_em.is_empty() {
+                            v.text(" ")
+                            v.em { v => v.text(p.title_em) }
+                        }
+                    }
+                    v.p { v => v.text(p.body) }
+                    chips(p.chips, mut v)
+                    if !p.link.is_empty() {
+                        ext_text(p.link, "more", "View on GitHub ↗", mut v)
+                    } else if !p.note.is_empty() {
+                        v.p(class: "note") { v => v.text(p.note) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+priv fn plain_oss(mut v: web.View<()>) {
+    v.section(class: "pl-sec") { v =>
+        sec_head("opensource", "05 · OPEN SOURCE", "Open source", mut v)
+        v.p { v => v.text(pf.content.OSS_SUB) }
+        v.ul(class: "spines") { v =>
+            let ls = pf.content.open_source()
+            for i in 0..ls.len() {
+                v.li { v =>
+                    ext(ls[i].href, "", mut v) { v =>
+                        v.el("b") { v => v.text(ls[i].name) }
+                        v.text(" ${ls[i].what}")
+                    }
+                }
+            }
+        }
+    }
+}
+
+priv fn plain_skills(mut v: web.View<()>) {
+    v.section(class: "pl-sec") { v =>
+        sec_head("skills", "06 · SKILLS", "Toolbox", mut v)
+        v.div(class: "skills") { v =>
+            let gs = pf.content.skills()
+            for i in 0..gs.len() {
+                v.div(class: "skill brewed") { v =>
+                    v.h3 { v => v.text(gs[i].h) }
+                    chips(gs[i].items, mut v)
+                }
+            }
+        }
+    }
+}
+
+priv fn plain_verses(mut v: web.View<()>) {
+    v.section(class: "pl-sec") { v =>
+        sec_head("writing", "07 · OFF THE CLOCK", "Off the clock", mut v)
+        v.p { v => v.text("${pf.content.VERSES_SUB} A few lines:") }
+        v.div(class: "verses") { v =>
+            let vs = pf.content.verses()
+            for i in 0..vs.len() {
+                v.el("blockquote", class: "verse") { v =>
+                    if vs[i].hindi { v.attr("lang", "hi-Latn") }
+                    v.text(vs[i].a)
+                    v.void_tag("br")
+                    v.text(vs[i].b)
+                }
+            }
+        }
+        ext_text(pf.content.IG, "more", "More at @takenbypoet ↗", mut v)
+    }
+}
+
+priv fn plain_blog(mut v: web.View<()>) {
+    v.section(class: "pl-sec") { v =>
+        sec_head("blog", "08 · BLOG", "Notes", mut v)
+        post_list(mut v)
+    }
+}
+
+pub fn post_list(mut v: web.View<()>) {
+    v.ul(class: "posts") { v =>
+        let ps = pf.content.posts()
+        for i in 0..ps.len() {
+            v.li { v =>
+                v.link(ps[i].href) { v =>
+                    v.el("time") { v =>
+                        v.attr("datetime", ps[i].date)
+                        v.text(ps[i].date_label)
+                    }
+                    v.el("strong") { v => v.text(ps[i].title) }
+                    v.span { v => v.text(ps[i].summary) }
+                }
+            }
+        }
+    }
+}
+
+priv fn plain_contact(mut v: web.View<()>) {
+    v.section(class: "pl-sec contact") { v =>
+        sec_head("contact", "09 · CONTACT", "Let's build something reliable.", mut v)
+        v.p { v => v.text("Building a data platform, untangling a reporting pipeline, or just want to compare notes on Snowflake?") }
+        v.p(class: "cta") { v =>
+            v.link("mailto:${pf.content.EMAIL}", class: "btn primary") { v => v.text(pf.content.EMAIL) }
+            v.el("button", class: "btn js-only") { v =>
+                v.attr("type", "button")
+                v.attr("aria-label", "Copy email address")
+                v.tap(.Copy { text: pf.content.EMAIL, done: "Copied ✓" })
+                v.text("Copy email")
+            }
+            ext_text(pf.content.LI, "btn", "LinkedIn ↗", mut v)
+            ext_text(pf.content.GH, "btn", "GitHub ↗", mut v)
+            ext_text(pf.content.IG, "btn", "Instagram @takenbypoet ↗", mut v)
+        }
+    }
+}
+
+/// Every section, in reading order.
+pub fn plain_sections(mut v: web.View<()>) {
+    plain_hero(mut v)
+    plain_about(mut v)
+    plain_experience(mut v)
+    plain_impact(mut v)
+    plain_projects(mut v)
+    plain_oss(mut v)
+    plain_skills(mut v)
+    plain_verses(mut v)
+    plain_blog(mut v)
+    plain_contact(mut v)
+}
+
+pub fn add_plain(mut site: web.build.Site, a: Assets) {
+    let head = head(Meta {
+        title: "Manish Kumar Lalwani — Data Platform Engineer (plain view)",
+        description: "Data platform engineer in Mumbai. Snowflake, Databricks, Python. Experience, impact, projects, open source, skills, verses and contact on one page.",
+        canonical: "https://manishlalwani0410.github.io/plain/",
+        og_title: "Manish Kumar Lalwani — Data Platform Engineer",
+        og_description: "Snowflake, Databricks, Python. Pipelines people can trust.",
+    }, a)
+    site.add_page("/plain/", head) { v =>
+        skip(mut v)
+        topbar("plain", mut v)
+        v.main(id: "main", class: "plain") { v => plain_sections(mut v) }
+        foot(mut v)
+    }
+}

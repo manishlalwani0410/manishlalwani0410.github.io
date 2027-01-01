@@ -13,7 +13,7 @@ priv fn run_build() -> bool needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fai
     let tap = ".blood-web/js/blood-tap.min.js"
     let boot = ".blood-web/js/blood-boot-prod.min.js"
     let wasm = "target/pf.wasm"
-    let ok = need(tap)? && need(boot)? && need(wasm)? && need("builder/styles.css")? && need("builder/motion.js")?
+    let ok = need(tap)? && need(boot)? && need(wasm)? && need("builder/styles.css")?
     if !ok { return false }
 
     let site = web.build.Site.new(out_dir)
@@ -25,10 +25,10 @@ priv fn run_build() -> bool needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fai
 
     let a = Assets {
         css: site.add_asset("styles.css", "builder/styles.css")?,
-        js: site.add_asset("motion.js", "builder/motion.js")?,
         wasm: site.add_asset("pf.wasm", wasm)?,
     }
     add_home(mut site, a)
+    add_plain(mut site, a)
     add_blog_index(mut site, a)
     add_first_post(mut site, a)
     add_not_found(mut site, a)
