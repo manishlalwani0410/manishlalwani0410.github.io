@@ -1,0 +1,428 @@
+/// Mumbai-time scenes for "9:00 AM": picks office / commute / weekend from IST at boot, keeps a
+/// live HUD clock, and runs and draws the commute mini-games and weekend spots. The office
+/// itself stays in `pf.game` / `pf.scene`; those delegate here when the visitor is elsewhere.
+namespace pf.scenes
+
+@derive(Eq, Show, Default, web.Wire)
+pub struct World {
+    pub booted: bool = false
+    /// UTC epoch ms shown in the HUD; set at mount, then advanced on each minute boundary.
+    pub now_ms: i64 = 0i64
+    pub aligned: bool = false
+    /// `pf.clock.OFFICE` / `COMMUTE` / `WEEKEND`.
+    pub scene: u64 = 0u64
+    /// What the clock alone would pick.
+    pub auto: u64 = 0u64
+    pub seed: u64 = 0u64
+    pub run: pf.commute.Run = pf.commute.Run {}
+    pub spot: u64 = 0u64
+    pub x: i64 = 200i64
+    pub facing: i64 = 1i64
+    pub walk: i64 = 0i64
+    pub frame: u64 = 0u64
+    pub card: bool = false
+    pub shots: u64 = 0u64
+}
+
+@derive(Copy)
+pub enum Msg {
+    Go(u64)
+    Minute
+    Again
+    NextSpot
+    Use
+}
+
+pub fn away(w: World) -> bool {
+    w.scene != pf.clock.OFFICE
+}
+
+/// Reads time, query and the host's random seed from the mount environment.
+pub fn boot(mut w: World, env: web.Env) {
+    let q = env.query
+    let pinned = pf.clock.parse_now(pf.clock.param(q, "now"))
+    w.now_ms = if pinned >= 0i64 { pinned } else { env.now_ms }
+    let (hi, lo) = env.seed
+    let t = if w.now_ms > 0i64 { w.now_ms.to_u64() } else { 0u64 }
+    w.seed = hi ^ lo ^ t
+    // Without a host clock (SSR, tests) there is no Mumbai time to follow: stay in the office.
+    w.auto = if w.now_ms > 0i64 { pf.clock.scene_at(w.now_ms) } else { pf.clock.OFFICE }
+    w.scene = pf.clock.scene_param(pf.clock.param(q, "scene"), w.auto)
+    let c = pf.clock.param(q, "commute")
+    let g = std.num.parse_u64(c) ?? 0u64
+    let kind = if g >= 1u64 && g <= pf.commute.GAMES { g } else { 1u64 + pf.clock.pick(w.seed, pf.commute.GAMES) }
+    w.run = pf.commute.start(kind, w.seed % 100000u64)
+    w.spot = pf.weekend.find(pf.clock.param(q, "spot"), pf.clock.pick(w.seed >> 8u64, pf.weekend.SPOTS))
+    w.booted = true
+}
+
+pub fn update(mut w: World, move m: Msg) {
+    match move m {
+        .Go(k) => {
+            w.scene = k
+            w.card = false
+            w.walk = 0i64
+        },
+        .Minute => {
+            w.now_ms = (w.now_ms / 60000i64 + 1i64) * 60000i64
+            w.aligned = true
+        },
+        .Again => pf.commute.again(mut w.run),
+        .NextSpot => {
+            w.spot = (w.spot + 1u64) % pf.weekend.SPOTS
+            w.card = false
+            w.x = pf.weekend.START_X
+        },
+        .Use => {
+            w.walk = 0i64
+            if !pf.weekend.near(w.x) { w.x = pf.weekend.PROP_X - 50i64 }
+            w.facing = 1i64
+            w.card = true
+            w.shots += 1u64
+        },
+    }
+}
+
+/// Keyboard, touch and timer input while away from the office.
+pub fn away_update(mut s: pf.game.State, move msg: pf.game.Msg) -> pf.game.Effect {
+    match move msg {
+        .Walk(d) => walk(mut s.world, d),
+        .Stop(d) => stop(mut s.world, d),
+        .Act => act(mut s.world),
+        .Close => { s.world.card = false },
+        .Tick => tick(mut s.world),
+        .World(m) => update(mut s.world, move m),
+        .Loaded(t) => {
+            if pf.game.decode(mut s, t) { s.open = 0u64 }
+        },
+        .Instant(on) => { s.instant = on },
+        _ => {},
+    }
+    .None
+}
+
+priv fn commuting(w: World) -> bool { w.scene == pf.clock.COMMUTE }
+
+pub fn walk(mut w: World, d: i64) {
+    if commuting(w) { pf.commute.step(mut w.run, d) }
+    else if !w.card { w.walk = d }
+}
+
+pub fn stop(mut w: World, d: i64) {
+    if commuting(w) { pf.commute.release(mut w.run, d) }
+    else if w.walk == d { w.walk = 0i64 }
+}
+
+pub fn act(mut w: World) {
+    if commuting(w) { pf.commute.press(mut w.run) }
+    else if w.card { w.card = false }
+    else if pf.weekend.near(w.x) { update(mut w, .Use) }
+}
+
+pub fn tick(mut w: World) {
+    if commuting(w) { pf.commute.tick(mut w.run) }
+    else if w.walk != 0i64 {
+        w.x = pf.weekend.walk(w.x, w.walk)
+        w.facing = w.walk
+        w.frame += 1u64
+    } else { w.frame = 0u64 }
+}
+
+pub fn active(w: World) -> bool {
+    if w.scene == pf.clock.COMMUTE { pf.commute.active(w.run) }
+    else if w.scene == pf.clock.WEEKEND { w.walk != 0i64 || w.frame != 0u64 }
+    else { false }
+}
+
+pub fn listen(w: World, mut sub: web.Subs<pf.game.Msg>) {
+    if !w.booted || w.now_ms <= 0i64 { return }
+    if w.aligned {
+        sub.every("mumbai-minute", std.time.millis(60000i64), .World(.Minute))
+    } else {
+        let rem = 60000i64 - w.now_ms % 60000i64
+        sub.after("mumbai-align", std.time.millis(rem), .World(.Minute))
+    }
+    if active(w) {
+        sub.every("away-tick", std.time.millis(40i64), .Tick)
+    }
+}
+
+// --- Views ----------------------------------------------------------------------
+
+/// "--x:42.5%" from tenths of a percent.
+priv fn tenths(x: i64) -> str {
+    let v = if x < 0i64 { 0i64 - x } else { x }
+    let sign = if x < 0i64 { "-" } else { "" }
+    "--x:${sign}${v / 10i64}.${v % 10i64}%"
+}
+
+priv fn ext(href: str, cls: str, text: str, mut v: web.View<pf.game.Msg>) {
+    v.link(href, class: cls) { v =>
+        v.attr("target", "_blank")
+        v.attr("rel", "noopener")
+        v.text(text)
+    }
+}
+
+/// Live Mumbai clock plus the Office · Commute · Weekend switch; shared by every scene's HUD.
+pub fn hud_time(w: World, mut v: web.View<pf.game.Msg>) {
+    if w.booted && w.now_ms > 0i64 {
+        v.p(class: "hud-mumbai") { v =>
+            v.attr("title", "Scenes follow Mumbai time (IST)")
+            v.text(pf.clock.mumbai(w.now_ms))
+        }
+    }
+    v.div(class: "scene-switch", role: "group", label: "Scene") { v =>
+        let names = ["Office", "Commute", "Weekend"]
+        for k in 0u64..3u64 {
+            let on = w.scene == k
+            v.el("button", class: if on { "chip on" } else { "chip" }) { v =>
+                v.attr("type", "button")
+                v.attr("aria-pressed", if on { "true" } else { "false" })
+                v.attr("data-scene", pf.clock.scene_slug(k))
+                v.on_click(.World(.Go(k)))
+                v.text(names[k])
+            }
+        }
+    }
+}
+
+/// The office HUD clock: in-game time that moves with the fragments found today.
+pub fn office_clock(s: pf.game.State) -> str {
+    "${pf.clock.office_time(s.today, s.ending)} · MONDAY"
+}
+
+priv fn away_hud(s: pf.game.State, mut v: web.View<pf.game.Msg>) {
+    let w = s.world
+    v.header(class: "hud") { v =>
+        v.p(class: "hud-loop") { v => v.text(if w.scene == pf.clock.COMMUTE { "AFTER HOURS" } else { "WEEKEND" }) }
+        hud_time(w, mut v)
+        v.link("/plain/", class: "hud-skip") { v => v.text("Skip the game →") }
+    }
+}
+
+priv fn pc(x: i64, facing: i64, frame: u64, cls: str, mut v: web.View<pf.game.Msg>) {
+    let c = "pc ${cls}"
+    v.div(class: c, decorative: true) { v =>
+        v.attr("style", tenths(x))
+        if facing < 0i64 { v.class("face-l") }
+        if frame > 0u64 { v.class("walk-${(frame / 3u64) % 4u64}") }
+        v.span(class: "pc-sprite") { _ => }
+    }
+}
+
+priv fn pad(mut v: web.View<pf.game.Msg>) {
+    v.div(class: "pad", role: "group", label: "Touch controls") { v =>
+        pad_btn(-1i64, "◀", "Left", mut v)
+        pad_btn(1i64, "▶", "Right", mut v)
+        v.el("button", class: "pad-act", label: "Action") { v =>
+            v.attr("type", "button")
+            v.on_click(.Act)
+            v.text("ACT")
+        }
+    }
+}
+
+priv fn pad_btn(d: i64, glyph: str, label: str, mut v: web.View<pf.game.Msg>) {
+    v.el("button", class: "pad-btn", label: label) { v =>
+        v.attr("type", "button")
+        v.on(web.POINTER_DOWN, prevent: true) { _ => .Some(.Walk(d)) }
+        v.on(web.POINTER_UP) { _ => .Some(.Stop(d)) }
+        v.on(web.POINTER_LEAVE) { _ => .Some(.Stop(d)) }
+        v.on(web.POINTER_CANCEL) { _ => .Some(.Stop(d)) }
+        v.text(glyph)
+    }
+}
+
+priv fn banner(mut v: web.View<pf.game.Msg>) {
+    v.section(class: "away-banner", label: "The office") { v =>
+        v.p { v => v.text("The office opens at 9:00 AM IST — the full game is there.") }
+        v.div(class: "contact") { v =>
+            v.el("button", class: "btn primary go-office") { v =>
+                v.attr("type", "button")
+                v.on_click(.World(.Go(pf.clock.OFFICE)))
+                v.text("Go to office →")
+            }
+            v.link("mailto:${pf.content.EMAIL}", class: "btn") { v => v.text(pf.content.EMAIL) }
+            ext(pf.content.LI, "btn", "LinkedIn ↗", mut v)
+            ext(pf.content.GH, "btn", "GitHub ↗", mut v)
+        }
+    }
+}
+
+priv fn note_text(r: pf.commute.Run) -> str {
+    let n = r.note
+    if n == pf.commute.NOTE_HIT {
+        if r.kind == pf.commute.TICKET { "\"Haan, bolo?\" — the clerk is listening." }
+        else if r.kind == pf.commute.METRO { "Beep. Gate opens for the person ahead." }
+        else { "Up a step." }
+    }
+    else if n == pf.commute.NOTE_MISS {
+        if r.kind == pf.commute.TICKET { "\"Line mein aao!\" The shutter was shut." }
+        else if r.kind == pf.commute.AUTO { "\"Nahi jayega.\"" }
+        else { "\"Card not read.\" Off the beat." }
+    }
+    else if n == pf.commute.NOTE_BUMP { "Oof — shoulder to shoulder. Knocked back." }
+    else if n == pf.commute.NOTE_SLIP { "Same foot twice — you slip." }
+    else if n == pf.commute.NOTE_PUSH { "The crowd surges and pushes you down a step." }
+    else { "" }
+}
+
+priv fn stat(r: pf.commute.Run) -> str {
+    let left = "${pf.commute.seconds_left(r)} s left"
+    if r.kind == pf.commute.TICKET { "Asked ${r.hits}/${pf.commute.TICKET_GOAL} · Wrong time ${r.miss}/3 · ${left}" }
+    else if r.kind == pf.commute.LOCAL { "To the door: ${(pf.commute.LOCAL_DOOR - r.x) / 10i64}% · Bumps ${r.miss} · ${left}" }
+    else if r.kind == pf.commute.STAIRS { "Step ${r.hits}/${pf.commute.STAIRS_GOAL} · ${left}" }
+    else if r.kind == pf.commute.AUTO { "Refusals ${r.miss}/3 · ${left}" }
+    else { "Taps ${r.hits}/${pf.commute.METRO_GOAL} · Misreads ${r.miss}/5 · ${left}" }
+}
+
+priv fn commute_stage(r: pf.commute.Run, mut v: web.View<pf.game.Msg>) {
+    let k = r.kind
+    v.span(class: "cg-sky", decorative: true) { _ => }
+    if k == pf.commute.TICKET {
+        v.span(class: "tw", decorative: true) { v =>
+            if pf.commute.window_open(r) { v.class("open") }
+            v.span(class: "tw-sign") { v => v.text("TICKETS · तिकीट") }
+        }
+        v.span(class: "queue", decorative: true) { _ => }
+        pc(380i64 - r.hits.to_i64() * 60i64, 1i64, 0u64, "", mut v)
+    } else if k == pf.commute.LOCAL {
+        v.span(class: "train", decorative: true) { v =>
+            v.span(class: "door") { _ => }
+            v.span(class: "train-board") { v => v.text("VIRAR F") }
+        }
+        for i in 0u64..pf.commute.CROWD {
+            v.span(class: "npc", decorative: true) { v => v.attr("style", tenths(pf.commute.commuter_x(r, i))) }
+        }
+        pc(r.x, if r.hold < 0i64 { -1i64 } else { 1i64 }, if r.hold != 0i64 { r.t } else { 0u64 }, if r.dodge > 0u64 { "dodging" } else { "" }, mut v)
+    } else if k == pf.commute.STAIRS {
+        v.span(class: "fob", decorative: true) { _ => }
+        let h = r.hits * 100u64 / pf.commute.STAIRS_GOAL
+        v.div(class: "pc climber", decorative: true) { v =>
+            v.attr("style", "--x:${20u64 + h * 6u64 / 10u64}%;--h:${h}")
+            if r.note == pf.commute.NOTE_SLIP { v.class("slip") }
+            v.span(class: "pc-sprite") { _ => }
+        }
+        v.span(class: "train far", decorative: true) { v =>
+            v.attr("style", "--arrive:${r.t * 100u64 / pf.commute.limit(k)}")
+        }
+    } else if k == pf.commute.AUTO {
+        v.span(class: "road", decorative: true) { _ => }
+        v.span(class: "rick", decorative: true) { v =>
+            v.attr("style", tenths(pf.commute.auto_x(r)))
+            if pf.commute.auto_waiting(r) { v.class("waiting") }
+            v.span(class: "rick-say") { v => v.text(if pf.commute.auto_waiting(r) { "Kahan?" } else { "nahi jayega" }) }
+        }
+        pc(500i64, 1i64, 0u64, "", mut v)
+    } else {
+        v.span(class: "gate", decorative: true) { v =>
+            if pf.commute.gate_green(r) { v.class("green") }
+        }
+        v.span(class: "queue metro", decorative: true) { _ => }
+        pc(420i64, 1i64, 0u64, "", mut v)
+    }
+}
+
+priv fn commute_view(w: World, mut v: web.View<pf.game.Msg>) {
+    let r = w.run
+    let t = pf.commute.title(r.kind)
+    let rc = "room room-away room-commute cg-${pf.commute.slug(r.kind)}"
+    v.div(class: rc, role: "group", label: t) { v =>
+        if r.phase == pf.commute.WON { v.class("won") }
+        if r.phase == pf.commute.LOST { v.class("lost") }
+        commute_stage(r, mut v)
+    }
+    v.section(class: "away-panel", label: t) { v =>
+        v.p(class: "kicker") { v => v.text("After-hours commute · game ${r.kind} of 5") }
+        v.h2 { v => v.text(t) }
+        v.p { v => v.text(pf.commute.how(r.kind)) }
+        if r.phase == pf.commute.READY {
+            v.el("button", class: "btn primary cg-start") { v =>
+                v.attr("type", "button")
+                v.on_click(.Act)
+                v.text("Start ▸")
+            }
+        } else if r.phase == pf.commute.PLAY {
+            v.p(class: "cg-stat") { v => v.text(stat(r)) }
+            v.p(class: "cg-note", role: "status") { v => v.text(note_text(r)) }
+        } else {
+            v.p(class: if r.phase == pf.commute.WON { "cg-line win" } else { "cg-line lose" }, role: "status") { v =>
+                v.el("b") { v => v.text(if r.phase == pf.commute.WON { "Made it! " } else { "Missed it. " }) }
+                v.text(pf.commute.line(r))
+            }
+            v.el("button", class: "btn cg-again") { v =>
+                v.attr("type", "button")
+                v.on_click(.World(.Again))
+                v.text("↺ Play again")
+            }
+        }
+    }
+}
+
+priv fn weekend_view(w: World, mut v: web.View<pf.game.Msg>) {
+    let sp = pf.weekend.spot(w.spot)
+    let rc = "room room-away room-spot spot-${sp.slug}"
+    v.div(class: rc, role: "group", label: sp.name) { v =>
+        v.span(class: "sp-sky", decorative: true) { _ => }
+        v.span(class: "sp-sun", decorative: true) { _ => }
+        v.span(class: "sp-far", decorative: true) { _ => }
+        v.span(class: "sp-lm", decorative: true) { _ => }
+        v.span(class: "sp-sig", decorative: true) { _ => }
+        v.span(class: "sp-ground", decorative: true) { _ => }
+        v.el("button", class: "obj obj-use", label: sp.act) { v =>
+            v.attr("type", "button")
+            v.attr("style", tenths(pf.weekend.PROP_X))
+            v.on_click(.World(.Use))
+            v.span(class: "art", decorative: true) { _ => }
+            v.span(class: "tag", decorative: true) { v => v.text(sp.act) }
+        }
+        pc(w.x, w.facing, w.frame, "", mut v)
+        if pf.weekend.near(w.x) && !w.card {
+            v.p(class: "prompt", decorative: true) { v =>
+                v.attr("style", tenths(pf.weekend.PROP_X))
+                v.el("kbd") { v => v.text("E") }
+                v.text(" ${sp.act}")
+            }
+        }
+    }
+    v.section(class: "away-panel", label: sp.name) { v =>
+        v.p(class: "kicker") { v => v.text(if sp.mumbai { "Weekend · Mumbai" } else { "Weekend getaway" }) }
+        v.h2 { v => v.text(sp.name) }
+        v.p { v => v.text("It's the weekend, so Manish is out. Walk with ← → or A D, then press E or tap the sign: ${sp.act}.") }
+        v.el("button", class: "btn next-spot") { v =>
+            v.attr("type", "button")
+            v.on_click(.World(.NextSpot))
+            v.text("Another spot ↻")
+        }
+    }
+    if w.card {
+        let pl = "Postcard from ${sp.name}"
+        v.section(class: "dialog postcard", role: "dialog", label: pl) { v =>
+            v.div(class: "dlg-head") { v =>
+                v.h2 { v => v.text("Greetings from ${sp.name}") }
+                v.el("button", class: "dlg-close", label: "Close") { v =>
+                    v.attr("type", "button")
+                    v.on_click(.Close)
+                    v.text("✕")
+                }
+            }
+            v.p { v => v.text(sp.did) }
+            v.p(class: "fact") { v =>
+                v.el("b") { v => v.text("True story: ") }
+                v.text(sp.fact)
+            }
+        }
+    }
+}
+
+pub fn draw_away(s: pf.game.State, mut v: web.View<pf.game.Msg>) {
+    let w = s.world
+    let gc = "game is-away scene-${pf.clock.scene_slug(w.scene)}"
+    v.div(class: gc) { v =>
+        away_hud(s, mut v)
+        if w.scene == pf.clock.COMMUTE { commute_view(w, mut v) } else { weekend_view(w, mut v) }
+        pad(mut v)
+        banner(mut v)
+    }
+}

@@ -46,7 +46,9 @@ priv fn hud(s: pf.game.State, mut v: web.View<pf.game.Msg>) {
             }
             v.text("${pf.game.count(s)}/6")
         }
-        v.p(class: "hud-clock") { v => v.text(if s.ending { "5:47 PM · MONDAY" } else { "9:00 AM · MONDAY" }) }
+        // Mumbai time (milestone B): in-game clock, live IST clock and scene switch.
+        v.p(class: "hud-clock") { v => v.text(pf.scenes.office_clock(s)) }
+        pf.scenes.hud_time(s.world, mut v)
         v.link("/plain/", class: "hud-skip") { v => v.text("Skip the game →") }
     }
 }
@@ -86,7 +88,7 @@ priv fn player(s: pf.game.State, mut v: web.View<pf.game.Msg>) {
 priv fn room(s: pf.game.State, mut v: web.View<pf.game.Msg>) {
     v.div(class: "room", role: "group", label: "The office. Walk to an object and interact.") { v =>
         v.div(class: "wall", decorative: true) { v =>
-            v.span(class: "clock") { v => v.text("9:00") }
+            v.span(class: "clock") { v => v.text(pf.clock.office_time(s.today, s.ending)) }
             v.span(class: "plate") { v =>
                 v.el("b") { v => v.text("MANISH LALWANI") }
                 v.text(" Data Platform Engineer")
@@ -395,6 +397,7 @@ priv fn ending(s: pf.game.State, mut v: web.View<pf.game.Msg>) {
 }
 
 pub fn draw(s: pf.game.State, mut v: web.View<pf.game.Msg>) {
+    if pf.scenes.away(s.world) { return pf.scenes.draw_away(s, mut v) }
     v.div(class: "game") { v =>
         if s.glitch > 0u64 { v.class("is-glitch") }
         if s.ending { v.class("is-ending") }
@@ -456,13 +459,15 @@ pub fn listen(s: pf.game.State, mut sub: web.Subs<pf.game.Msg>) {
     sub.window_key("down", key_down)
     sub.window_key("up", web.WindowKeyOptions { keyup: true }, key_up)
     sub.media("(prefers-reduced-motion: reduce)") { on => .Instant(on) }
-    if pf.game.active(s) {
+    pf.scenes.listen(s.world, mut sub)
+    if pf.game.active(s) && !pf.scenes.away(s.world) {
         sub.every("tick", std.time.millis(40), .Tick)
     }
 }
 
 pub fn mount(mut s: pf.game.State, env: web.Env, mut c: web.Cmds<pf.game.Msg>) {
     if !(env.motion is .Full) { s.instant = true }
+    pf.scenes.boot(mut s.world, env)
     c.storage_get(pf.game.SAVE_KEY)
 }
 

@@ -1,0 +1,298 @@
+/// After-hours commute mini-games for "9:00 AM". One `Run` holds whichever game is on; each
+/// game is a handful of pure rules driven by `tick` (40 ms), `press` (Space/E/tap) and
+/// `step`/`hold` (arrows). Positions are tenths of a percent of the scene width.
+namespace pf.commute
+
+pub const TICKET: u64 = 1u64
+pub const LOCAL: u64 = 2u64
+pub const STAIRS: u64 = 3u64
+pub const AUTO: u64 = 4u64
+pub const METRO: u64 = 5u64
+pub const GAMES: u64 = 5u64
+
+pub const READY: u64 = 0u64
+pub const PLAY: u64 = 1u64
+pub const WON: u64 = 2u64
+pub const LOST: u64 = 3u64
+
+/// Ticks per second.
+pub const TPS: u64 = 25u64
+
+pub const NOTE_NONE: u64 = 0u64
+pub const NOTE_HIT: u64 = 1u64
+pub const NOTE_MISS: u64 = 2u64
+pub const NOTE_BUMP: u64 = 3u64
+pub const NOTE_SLIP: u64 = 4u64
+pub const NOTE_PUSH: u64 = 5u64
+
+pub const TICKET_GOAL: u64 = 6u64
+pub const LOCAL_START: i64 = 60i64
+pub const LOCAL_DOOR: i64 = 880i64
+pub const LOCAL_SPEED: i64 = 1i64
+pub const DODGE_TICKS: u64 = 14u64
+pub const DODGE_REST: u64 = 12u64
+pub const STAIRS_GOAL: u64 = 120u64
+pub const CROWD_EVERY: u64 = 20u64
+pub const AUTO_PASS: u64 = 90u64
+pub const METRO_BEAT: u64 = 30u64
+pub const METRO_SLACK: u64 = 5u64
+pub const METRO_GOAL: u64 = 30u64
+
+@derive(Eq, Show, Default, web.Wire)
+pub struct Run {
+    pub kind: u64 = 1u64
+    pub phase: u64 = 0u64
+    pub t: u64 = 0u64
+    pub seed: u64 = 0u64
+    /// Player position (Catch the local).
+    pub x: i64 = 60i64
+    pub hold: i64 = 0i64
+    /// Ticks left of a sidestep, then of rest before the next one.
+    pub dodge: u64 = 0u64
+    pub rest: u64 = 0u64
+    /// Ticks of knock-back immunity after a bump.
+    pub cool: u64 = 0u64
+    pub hits: u64 = 0u64
+    pub miss: u64 = 0u64
+    /// Last window, beat, auto or arrow used (so one press counts once).
+    pub last: i64 = -1i64
+    pub note: u64 = 0u64
+}
+
+pub fn start(kind: u64, seed: u64) -> Run {
+    let k = if kind >= 1u64 && kind <= GAMES { kind } else { TICKET }
+    Run { kind: k, seed: seed }
+}
+
+pub fn title(kind: u64) -> str {
+    if kind == TICKET { "Ticket counter queue" }
+    else if kind == LOCAL { "Catch the local" }
+    else if kind == STAIRS { "Station stairs" }
+    else if kind == AUTO { "Auto stand" }
+    else { "Metro queue" }
+}
+
+pub fn slug(kind: u64) -> str {
+    if kind == TICKET { "ticket" }
+    else if kind == LOCAL { "local" }
+    else if kind == STAIRS { "stairs" }
+    else if kind == AUTO { "auto" }
+    else { "metro" }
+}
+
+pub fn how(kind: u64) -> str {
+    if kind == TICKET { "The window shutter opens and shuts. Press Space (or tap ACT) while it is open to ask for \"Churchgate ⇄ Virar · 2nd class\" — six asks (one per opening) before it is lunch time." }
+    else if kind == LOCAL { "Hold → (or D) to run for the door at the far end. Press Space to sidestep the commuters coming at you before the train leaves." }
+    else if kind == STAIRS { "Climb the foot-over-bridge: alternate ◀ ▶ (← → or A D). Pressing the same side twice slips; the crowd pushes you back down." }
+    else if kind == AUTO { "Autos roll past saying \"nahi jayega\". Press Space when one slows right in front of you. Wave at a refuser three times and you give up." }
+    else { "The gate beeps green on the beat. Tap in with Space right on the beep; thirty clean taps gets the whole queue through before the queue loses patience." }
+}
+
+pub fn limit(kind: u64) -> u64 {
+    if kind == TICKET { 1250u64 }
+    else if kind == LOCAL { 1250u64 }
+    else if kind == STAIRS { 1500u64 }
+    else if kind == AUTO { 1400u64 }
+    else { 1500u64 }
+}
+
+pub fn max_miss(kind: u64) -> u64 {
+    if kind == METRO { 5u64 } else if kind == LOCAL { 99u64 } else if kind == STAIRS { 99u64 } else { 3u64 }
+}
+
+pub fn goal(kind: u64) -> u64 {
+    if kind == TICKET { TICKET_GOAL }
+    else if kind == STAIRS { STAIRS_GOAL }
+    else if kind == METRO { METRO_GOAL }
+    else { 1u64 }
+}
+
+pub fn seconds_left(r: Run) -> u64 {
+    let l = limit(r.kind)
+    if r.t >= l { 0u64 } else { (l - r.t + TPS - 1u64) / TPS }
+}
+
+pub fn line(r: Run) -> str {
+    let won = r.phase == WON
+    if r.kind == TICKET {
+        if won { "\"Churchgate ⇄ Virar, 2nd class.\" Ticket in hand, change counted twice. The 8:12 fast is yours." } else { "Shutter down. \"Lunch time, next window.\" The queue groans in unison." }
+    } else if r.kind == LOCAL {
+        if won { "You squeeze in as the door closes. Someone says \"aage chalo\". You're on." } else { "The Virar fast pulls out without you. Next one in four minutes — it's Mumbai." }
+    } else if r.kind == STAIRS {
+        if won { "Top of the foot-over-bridge. Platform 3, train pulling in. Perfect timing." } else { "The crowd wins today. You watch the train leave from the fifth step." }
+    } else if r.kind == AUTO {
+        if won { "\"Haan, baitho.\" The meter clicks to ₹26 and the auto swerves into traffic." } else { "Every auto said \"nahi jayega\". Walking it is." }
+    } else {
+        if won { "Beep, beep, beep — through the gate in rhythm. Versova to Ghatkopar, window seat." } else { "\"Card not read.\" The queue behind you sighs loudly." }
+    }
+}
+
+// --- Ticket counter -------------------------------------------------------------
+
+pub fn ticket_period(r: Run) -> u64 { 80u64 + r.seed % 30u64 }
+
+pub fn ticket_span(r: Run) -> u64 {
+    let s = 30u64 - 3u64 * (if r.hits > 6u64 { 6u64 } else { r.hits })
+    if s < 12u64 { 12u64 } else { s }
+}
+
+priv fn ticket_cycle(r: Run) -> u64 { (r.t + r.seed % 50u64) / ticket_period(r) }
+
+pub fn window_open(r: Run) -> bool {
+    (r.t + r.seed % 50u64) % ticket_period(r) < ticket_span(r)
+}
+
+// --- Catch the local ------------------------------------------------------------
+
+pub const CROWD: u64 = 3u64
+
+/// Commuter `i` walks right to left and wraps.
+pub fn commuter_x(r: Run, i: u64) -> i64 {
+    let p = (r.t * 5u64 + i * 370u64 + r.seed % 400u64) % 1100u64
+    1000i64 - p.to_i64()
+}
+
+priv fn near(a: i64, b: i64, d: i64) -> bool {
+    let k = a - b
+    k < d && k > 0i64 - d
+}
+
+// --- Auto stand -----------------------------------------------------------------
+
+/// Auto `k` stops for you: never one of the first four, and always the tenth.
+pub fn auto_stops(r: Run, k: u64) -> bool {
+    k >= 4u64 && (pf.clock.pick(r.seed + k * 7919u64, 4u64) == 0u64 || k == 9u64)
+}
+
+pub fn auto_index(r: Run) -> u64 { r.t / AUTO_PASS }
+
+/// Where the current auto is; a stopper pauses at the stand (x = 50%) for 30 ticks.
+pub fn auto_x(r: Run) -> i64 {
+    let p = (r.t % AUTO_PASS).to_i64()
+    if !auto_stops(r, auto_index(r)) {
+        return 1050i64 - p * 1100i64 / AUTO_PASS.to_i64()
+    }
+    if p < 40i64 { 1050i64 - p * 550i64 / 40i64 }
+    else if p < 70i64 { 500i64 }
+    else { 500i64 - (p - 70i64) * 550i64 / 20i64 }
+}
+
+pub fn auto_waiting(r: Run) -> bool {
+    let p = r.t % AUTO_PASS
+    auto_stops(r, auto_index(r)) && p >= 36u64 && p < 70u64
+}
+
+// --- Metro ----------------------------------------------------------------------
+
+pub fn beat_phase(r: Run) -> u64 { r.t % METRO_BEAT }
+
+pub fn on_beat(r: Run) -> bool {
+    let p = beat_phase(r)
+    p <= METRO_SLACK || p >= METRO_BEAT - METRO_SLACK
+}
+
+pub fn gate_green(r: Run) -> bool { beat_phase(r) <= METRO_SLACK }
+
+priv fn beat_index(r: Run) -> u64 { (r.t + METRO_SLACK) / METRO_BEAT }
+
+// --- Shared rules ---------------------------------------------------------------
+
+priv fn miss(mut r: Run) {
+    r.miss += 1u64
+    r.note = NOTE_MISS
+    if r.miss >= max_miss(r.kind) { r.phase = LOST }
+}
+
+priv fn hit(mut r: Run) {
+    r.hits += 1u64
+    r.note = NOTE_HIT
+    if r.hits >= goal(r.kind) { r.phase = WON }
+}
+
+/// Space / E / ACT.
+pub fn press(mut r: Run) {
+    if r.phase == READY { r.phase = PLAY; return }
+    if r.phase != PLAY { return }
+    if r.kind == TICKET {
+        let c = ticket_cycle(r).to_i64()
+        if window_open(r) {
+            if r.last != c { r.last = c; hit(mut r) }
+        } else { miss(mut r) }
+    } else if r.kind == LOCAL {
+        if r.dodge == 0u64 && r.rest == 0u64 { r.dodge = DODGE_TICKS }
+    } else if r.kind == AUTO {
+        let k = auto_index(r).to_i64()
+        if auto_waiting(r) {
+            r.phase = WON
+            r.note = NOTE_HIT
+        } else if r.last != k {
+            r.last = k
+            miss(mut r)
+        }
+    } else if r.kind == METRO {
+        let b = beat_index(r).to_i64()
+        if on_beat(r) && r.last != b {
+            r.last = b
+            hit(mut r)
+        } else { miss(mut r) }
+    }
+}
+
+/// ← / → pressed (Stairs climbs on alternate sides; Local starts running).
+pub fn step(mut r: Run, d: i64) {
+    if r.phase == READY && r.kind != STAIRS { r.phase = PLAY }
+    if r.kind == LOCAL { r.hold = d; return }
+    if r.kind != STAIRS { return }
+    if r.phase == READY { r.phase = PLAY }
+    if r.phase != PLAY { return }
+    if d != r.last {
+        r.last = d
+        hit(mut r)
+    } else {
+        if r.hits > 0u64 { r.hits -= 1u64 }
+        r.note = NOTE_SLIP
+    }
+}
+
+pub fn release(mut r: Run, d: i64) {
+    if r.hold == d { r.hold = 0i64 }
+}
+
+pub fn tick(mut r: Run) {
+    if r.phase != PLAY { return }
+    r.t += 1u64
+    if r.kind == LOCAL {
+        if r.dodge > 0u64 {
+            r.dodge -= 1u64
+            if r.dodge == 0u64 { r.rest = DODGE_REST }
+        } else if r.rest > 0u64 { r.rest -= 1u64 }
+        if r.cool > 0u64 { r.cool -= 1u64 }
+        if r.hold != 0i64 { r.x = r.x + LOCAL_SPEED * r.hold }
+        if r.x < 30i64 { r.x = 30i64 }
+        if r.dodge == 0u64 && r.cool == 0u64 {
+            for i in 0..CROWD {
+                if near(r.x, commuter_x(r, i), 25i64) {
+                    r.x = if r.x > 90i64 { r.x - 60i64 } else { 30i64 }
+                    r.cool = 20u64
+                    r.miss += 1u64
+                    r.note = NOTE_BUMP
+                    break
+                }
+            }
+        }
+        if r.x >= LOCAL_DOOR { r.phase = WON; r.note = NOTE_HIT; return }
+    } else if r.kind == STAIRS {
+        if r.t % CROWD_EVERY == 0u64 && r.hits > 0u64 {
+            r.hits -= 1u64
+            r.note = NOTE_PUSH
+        }
+    }
+    if r.t >= limit(r.kind) && r.phase == PLAY { r.phase = LOST }
+}
+
+pub fn again(mut r: Run) {
+    r = start(r.kind, r.seed + 1u64)
+}
+
+/// Needs the 40 ms timer.
+pub fn active(r: Run) -> bool { r.phase == PLAY }

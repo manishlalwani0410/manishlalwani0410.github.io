@@ -22,6 +22,9 @@ pub struct Meta {
 /// Without JavaScript the game can't run, so the home page shows its plain content instead.
 priv const NOSCRIPT_CSS: str = "<style>.game-shell{display:none!important}.js-only{display:none!important}</style>"
 
+/// Mumbai-time scene styles (commute, weekend, HUD clock), served from `public/`.
+priv const SCENES_CSS: str = "/scenes.css"
+
 /// Open Graph tags use `property=`, matching the pages Medium and social cards already index.
 priv fn prop(name: str, content: str) -> web.Head.Tag {
     web.Head.Tag { kind: "meta", attrs: [("property", name.clone()), ("content", content.clone())], body: "" }
@@ -43,7 +46,7 @@ pub fn head(m: Meta, a: Assets) -> web.Head {
         icons: web.Icons { svg: "/favicon.svg" },
         color_scheme: "dark",
         theme_color: "#14101f",
-        styles: [a.css.clone()],
+        styles: [a.css.clone(), SCENES_CSS],
         noindex: m.noindex,
         more: move more,
     }
