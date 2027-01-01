@@ -1,0 +1,229 @@
+/// Terminal island: a tiny shell with `help`, `whoami`, `projects`, `oss`, `poem`, `contact`,
+/// `resume` and `clear`, Up/Down history and Tab completion. Boots on first interaction;
+/// everything it prints is also on the page as plain HTML.
+namespace pf.terminal
+
+@derive(Eq, Show, web.Wire)
+pub struct Line {
+    /// 0 = echoed command, 1 = output, 2 = highlighted output, 3 = link, 4 = error.
+    pub kind: u8
+    pub text: str
+    pub href: str = ""
+}
+
+@derive(Eq, Show, Default, web.Wire)
+pub struct State {
+    pub draft: str = ""
+    pub lines: Vec<Line> = []
+    pub history: Vec<str> = []
+    /// Index into `history` while browsing with Up/Down; `history.len()` means "new line".
+    pub hist_pos: u64 = 0u64
+    pub poem: u64 = 0u64
+}
+
+pub enum Msg {
+    Draft(str)
+    Key(str)
+}
+
+pub fn commands() -> Vec<str> {
+    ["help", "whoami", "projects", "oss", "poem", "contact", "resume", "clear"]
+}
+
+priv const MAX_LINES: u64 = 60
+
+priv fn out(mut s: State, kind: u8, text: str) {
+    s.lines.push(Line { kind, text: text.clone() })
+}
+
+priv fn link(mut s: State, text: str, href: str) {
+    s.lines.push(Line { kind: 3u8, text: text.clone(), href: href.clone() })
+}
+
+pub fn welcome() -> State {
+    let s = State {}
+    out(mut s, 2u8, "manish@portfolio — type `help` and press Enter. Tab completes, ↑/↓ recalls.")
+    s
+}
+
+pub fn run(mut s: State, raw: str) {
+    let cmd = std.text.ascii_lower_str(raw.trim())
+    if cmd.is_empty() { return }
+    s.lines.push(Line { kind: 0u8, text: cmd.clone() })
+    if s.history.is_empty() || s.history[s.history.len() - 1] != cmd {
+        s.history.push(cmd.clone())
+    }
+    s.hist_pos = s.history.len()
+    match cmd {
+        "help" => {
+            out(mut s, 2u8, "commands:")
+            out(mut s, 1u8, "  whoami    who I am, in one breath")
+            out(mut s, 1u8, "  projects  things I've built")
+            out(mut s, 1u8, "  oss       where I contribute upstream")
+            out(mut s, 1u8, "  poem      a line from @takenbypoet (run it again for another)")
+            out(mut s, 1u8, "  contact   how to reach me")
+            out(mut s, 1u8, "  resume    how to get my résumé")
+            out(mut s, 1u8, "  clear     clear the screen")
+        },
+        "whoami" => {
+            out(mut s, 2u8, "Manish Kumar Lalwani — Data Platform Engineer, Mumbai")
+            out(mut s, 1u8, "Snowflake · Databricks · Python. I turn messy financial data into pipelines people can trust.")
+            out(mut s, 1u8, "Now: Shriram Asset Management. Before: Piramal Finance. SVNIT Surat, B.Tech ECE.")
+        },
+        "projects" => {
+            let ps = pf.projects.projects()
+            for i in 0..ps.len() {
+                let p = ps[i]
+                if p.link.is_empty() {
+                    out(mut s, 1u8, "  ${p.title} — ${p.kicker}")
+                } else {
+                    link(mut s, "  ${p.title} ↗", p.link)
+                }
+            }
+            out(mut s, 1u8, "Filter them by skill in the Projects section below.")
+        },
+        "oss" => {
+            link(mut s, "  Apache Airflow — Snowflake, Databricks, dbt Cloud, Spark and SQL providers", "https://github.com/apache/airflow/pulls?q=is%3Apr+author%3Amanishlalwani0410")
+            link(mut s, "  Apache Iceberg — PyIceberg expressions, schema evolution and IO", "https://github.com/apache/iceberg-python/pulls?q=is%3Apr+author%3Amanishlalwani0410")
+            link(mut s, "  Apache Hudi — hudi-rs core, in Rust", "https://github.com/apache/hudi-rs/pulls?q=is%3Apr+author%3Amanishlalwani0410")
+            link(mut s, "  Apache DataFusion · Apache Hamilton — code reviews, tested locally", "https://github.com/apache/datafusion-python/pulls?q=is%3Apr+commenter%3Amanishlalwani0410")
+            link(mut s, "  Caelus — local-first AI companion", "https://github.com/Sudhan-io/Caelus/pulls?q=is%3Apr+author%3Amanishlalwani0410")
+            link(mut s, "  Everything else — every PR, live on GitHub", "https://github.com/search?q=author%3Amanishlalwani0410+is%3Apr+-user%3Amanishlalwani0410&type=pullrequests&s=created&o=desc")
+        },
+        "poem" => {
+            let vs = pf.verses.verses()
+            let it = vs[s.poem % vs.len()]
+            s.poem += 1
+            out(mut s, 2u8, "  ${it.a}")
+            out(mut s, 2u8, "  ${it.b}")
+            link(mut s, "  — more at @takenbypoet ↗", "https://www.instagram.com/takenbypoet/")
+        },
+        "contact" => {
+            link(mut s, "  email     lalwanimanish12@gmail.com", "mailto:lalwanimanish12@gmail.com")
+            link(mut s, "  linkedin  manish-kumar-lalwani-291a031b8", "https://www.linkedin.com/in/manish-kumar-lalwani-291a031b8/")
+            link(mut s, "  github    manishlalwani0410", "https://github.com/manishlalwani0410")
+            link(mut s, "  instagram @takenbypoet", "https://www.instagram.com/takenbypoet/")
+        },
+        "resume" => {
+            out(mut s, 1u8, "My résumé is available on request — drop me a line:")
+            link(mut s, "  lalwanimanish12@gmail.com", "mailto:lalwanimanish12@gmail.com")
+            link(mut s, "  or see the full history on LinkedIn ↗", "https://www.linkedin.com/in/manish-kumar-lalwani-291a031b8/")
+        },
+        "clear" => { s.lines = [] },
+        _ => out(mut s, 4u8, "command not found: ${cmd}. Try `help`."),
+    }
+    if s.lines.len() > MAX_LINES {
+        let drop = s.lines.len() - MAX_LINES
+        s.lines = s.lines.slice(drop, s.lines.len())
+    }
+}
+
+/// Completes `draft` to the unique command it prefixes, or lists the candidates.
+pub fn complete(mut s: State) {
+    let pre = std.text.ascii_lower_str(s.draft.trim())
+    let hits: Vec<str> = []
+    let cs = commands()
+    for i in 0..cs.len() {
+        if cs[i].starts_with(pre) { hits.push(cs[i].clone()) }
+    }
+    if hits.len() == 1 {
+        s.draft = hits[0].clone()
+    } else if hits.len() > 1 && !pre.is_empty() {
+        s.lines.push(Line { kind: 0u8, text: pre.clone() })
+        out(mut s, 1u8, std.text.join(hits, "  "))
+    }
+}
+
+pub fn on(mut s: State, move msg: Msg, mut c: web.Cmds<Msg>) {
+    match move msg {
+        .Draft(t) => { s.draft = move t },
+        .Key(k) => {
+            if k == "Enter" {
+                let d = std.mem.take(mut s.draft)
+                run(mut s, d)
+                c.prevent_default()
+            } else if k == "Tab" {
+                complete(mut s)
+                c.prevent_default()
+            } else if k == "ArrowUp" {
+                if s.hist_pos > 0 {
+                    s.hist_pos -= 1
+                    s.draft = s.history[s.hist_pos].clone()
+                }
+                c.prevent_default()
+            } else if k == "ArrowDown" {
+                if s.hist_pos + 1 < s.history.len() {
+                    s.hist_pos += 1
+                    s.draft = s.history[s.hist_pos].clone()
+                } else {
+                    s.hist_pos = s.history.len()
+                    s.draft = ""
+                }
+                c.prevent_default()
+            }
+        },
+    }
+}
+
+priv fn draw_line(l: Line, k: str, mut v: web.View<Msg>) {
+    if l.kind == 0u8 {
+        v.div(key: k, class: "t-line t-cmd") { v =>
+            v.span(class: "t-ps") { v => v.text("$ ") }
+            v.text(l.text)
+        }
+    } else if l.kind == 3u8 {
+        v.div(key: k, class: "t-line") { v =>
+            v.link(l.href, class: "t-link") { v =>
+                if !l.href.starts_with("mailto:") {
+                    v.attr("target", "_blank")
+                    v.attr("rel", "noopener")
+                }
+                v.text(l.text)
+            }
+        }
+    } else {
+        let cls = if l.kind == 2u8 { "t-line t-hi" } else if l.kind == 4u8 { "t-line t-err" } else { "t-line" }
+        v.div(key: k, class: cls) { v => v.text(l.text) }
+    }
+}
+
+pub fn draw(s: State, mut v: web.View<Msg>) {
+    v.div(class: "term") { v =>
+        v.div(class: "console-bar") { v =>
+            v.span { _ => }
+            v.span { _ => }
+            v.span { _ => }
+            v.em { v => v.text("~/manish — zsh") }
+        }
+        v.div(class: "t-scroll") { v =>
+            v.div(class: "t-body", role: "log") { v =>
+                v.attr("aria-live", "polite")
+                for i in 0..s.lines.len() {
+                    let k = "l${i}"
+                    draw_line(s.lines[i], k, mut v)
+                }
+                v.label(class: "t-prompt") { v =>
+                    v.span(class: "t-ps", decorative: true) { v => v.text("$") }
+                    v.on(web.KEY_DOWN) { ev =>
+                        if ev.composing || ev.ctrl || ev.meta || ev.alt { .None }
+                        else if ev.key == "Enter" || ev.key == "Tab" || ev.key == "ArrowUp" || ev.key == "ArrowDown" {
+                            .Some(.Key(ev.key.clone()))
+                        } else { .None }
+                    }
+                    v.field("cmd", "Terminal command", s.draft,
+                        class: "t-input",
+                        placeholder: "type help",
+                        autocomplete: "off",
+                        attrs: [("spellcheck", "false"), ("autocapitalize", "off"), ("enterkeyhint", "send")],
+                    ) { move val => .Draft(move val) }
+                }
+            }
+        }
+    }
+}
+
+pub fn init(move _p: ()) -> State { welcome() }
+
+pub fn app() -> web.App<State, Msg> {
+    web.App.from("terminal", init, draw, on)
+}

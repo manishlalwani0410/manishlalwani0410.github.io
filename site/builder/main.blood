@@ -1,0 +1,51 @@
+/// Builds the static site into `dist/` (or the first CLI argument). Run from `site/`.
+namespace portfolio
+
+priv fn need(path: str) -> bool needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if std.sys.Fs.exists(path)? { return true }
+    std.sys.Stdio.eprintln("portfolio build failed: missing '${path}'")
+    false
+}
+
+priv fn run_build() -> bool needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fails { std.sys.IoError } {
+    let args = std.os.args()
+    let out_dir = if args.len() > 0u64 { args[0].clone() } else { "dist" }
+    let tap = ".blood-web/js/blood-tap.min.js"
+    let boot = ".blood-web/js/blood-boot-prod.min.js"
+    let wasm = "target/pf.wasm"
+    let ok = need(tap)? && need(boot)? && need(wasm)? && need("builder/styles.css")? && need("builder/motion.js")?
+    if !ok { return false }
+
+    let site = web.build.Site.new(out_dir)
+    site.clean = true
+    site.origin = "https://manishlalwani0410.github.io"
+    site.public_dir = "public"
+    site.tap_file = tap
+    site.runtime_file = boot
+
+    let a = Assets {
+        css: site.add_asset("styles.css", "builder/styles.css")?,
+        js: site.add_asset("motion.js", "builder/motion.js")?,
+        wasm: site.add_asset("pf.wasm", wasm)?,
+    }
+    add_home(mut site, a)
+    add_blog_index(mut site, a)
+    add_first_post(mut site, a)
+    add_not_found(mut site, a)
+
+    let rep = site.build()?
+    std.sys.Stdio.write_out(rep.format_table())?
+    true
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let ok = try { run_build()? } catch {
+            e => {
+                std.sys.Stdio.eprintln("portfolio build failed: ${e}")
+                false
+            }
+        }
+        if ok { 0u8 } else { 1u8 }
+    }
+}

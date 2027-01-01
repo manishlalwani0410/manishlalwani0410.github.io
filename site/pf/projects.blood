@@ -1,0 +1,208 @@
+/// Project filter island: skill chips filter the project cards. The full list is
+/// server-rendered with "All" selected, so the section reads the same without wasm.
+namespace pf.projects
+
+pub struct Project {
+    pub kicker: str
+    pub title: str
+    pub title_em: str = ""
+    pub body: str
+    pub chips: Vec<str>
+    pub tags: Vec<str>
+    pub link: str = ""
+    pub note: str = ""
+    pub feature: bool = false
+}
+
+/// Filter chips, derived from the stacks on the cards below.
+pub fn filters() -> Vec<str> {
+    // Python is on every project, so it would never narrow the list.
+    ["All", "Snowflake", "AWS", "Streamlit", "FastAPI", "Open source"]
+}
+
+pub fn projects() -> Vec<Project> {
+    [
+        Project {
+            kicker: "FEATURED · PERSONAL",
+            title: "Personal OS",
+            body: "A local-first operating system for my life: notes with a knowledge graph, an AES-256-GCM encrypted document vault with local OCR search, tasks, goals and habits, trip planning with fair expense splitting and a finance hub, all behind one global search. Tested end to end.",
+            chips: ["FastAPI", "PostgreSQL", "React", "TypeScript", "Playwright"],
+            tags: ["FastAPI", "Python"],
+            note: "Private repository · walkthrough on request",
+            feature: true,
+        },
+        Project {
+            kicker: "OPEN SOURCE",
+            title: "mf-analytics",
+            body: "Indian mutual-fund analytics on public AMFI data. A tested parser for AMFI's daily NAV file for every scheme, loaded idempotently into DuckDB, with CI across Python versions.",
+            chips: ["Python", "DuckDB", "pytest", "GitHub Actions"],
+            tags: ["Python", "Open source"],
+            link: "https://github.com/manishlalwani0410/mf-analytics",
+        },
+        Project {
+            kicker: "PERSONAL",
+            title: "Finance Intelligence",
+            body: "Reads bank statements (CSV, Excel, even scanned PDFs), categorises spending, detects transfers and subscriptions, and tracks multi-currency net worth. Nothing is imported until I review it.",
+            chips: ["FastAPI", "pandas", "PyMuPDF", "Tesseract"],
+            tags: ["FastAPI", "Python"],
+            note: "Private repository",
+        },
+        Project {
+            kicker: "BUILT AT SHRIRAM AMC",
+            title: "Manthan",
+            title_em: "(data_central)",
+            body: "An internal data portal: parameterised reports, scheduled mail, dashboards, a Snowflake data dictionary with PII masking, role-based access, and market breadth and factor analytics.",
+            chips: ["Snowflake", "Streamlit", "Entra ID", "Docker"],
+            tags: ["Snowflake", "Streamlit", "Python"],
+            note: "Private repository",
+        },
+        Project {
+            kicker: "BUILT AT SHRIRAM AMC · QUANT ANALYTICS",
+            title: "Peer Portfolio Analytics",
+            body: "Reconstructs peer funds' implied portfolios across equity, futures, debt and foreign holdings, then runs Barra factor-risk tracking-error optimisation. Rolling alpha, hit rates, up/down capture, Sharpe, beta and drawdowns across fund categories.",
+            chips: ["Python", "pandas", "NumPy", "BarraOne", "Plotly"],
+            tags: ["Python"],
+            note: "Internal · not public",
+        },
+        Project {
+            kicker: "BUILT AT SHRIRAM AMC · DATA PLATFORM",
+            title: "Market Data Lakehouse",
+            body: "Serverless AWS to Snowflake ingestion with pluggable AMFI, NSE, BSE and MCX providers, Step Functions orchestration, versioned migrations, data-quality alerting and CI/CD.",
+            chips: ["AWS Lambda", "Step Functions", "Snowflake", "Polars"],
+            tags: ["AWS", "Snowflake", "Python"],
+            note: "Internal · not public",
+        },
+        Project {
+            kicker: "BUILT AT PIRAMAL FINANCE",
+            title: "Finance Central & ArthaAmrita",
+            body: "A medallion data platform over 9 lending systems, and a loan-portfolio simulator that lets leadership test growth, mix and credit-loss scenarios.",
+            chips: ["Snowflake", "Python", "Streamlit"],
+            tags: ["Snowflake", "Python", "Streamlit"],
+        },
+        Project {
+            kicker: "OPEN",
+            title: "cityflo-takehome",
+            body: "From only the GPS data a server had at a cut-off, decides whether to tell riders their bus is late, with every rule justified in a decision record.",
+            chips: ["Python"],
+            tags: ["Python", "Open source"],
+            link: "https://github.com/manishlalwani0410/cityflo-takehome",
+        },
+    ]
+}
+
+@derive(Eq, Show, Default, web.Wire)
+pub struct State {
+    pub filter: str = "All"
+    /// Bumped on every change so the card entry animation restarts.
+    pub gen: u64 = 0u64
+}
+
+pub enum Msg {
+    Pick(str)
+}
+
+pub fn matches(p: Project, filter: str) -> bool {
+    filter == "All" || p.tags.contains(filter)
+}
+
+pub fn count_for(filter: str) -> u64 {
+    let ps = projects()
+    let n: u64 = 0
+    for i in 0..ps.len() {
+        if matches(ps[i], filter) { n += 1 }
+    }
+    n
+}
+
+pub fn on(mut s: State, move msg: Msg, mut _c: web.Cmds<Msg>) {
+    match move msg {
+        .Pick(f) => {
+            if f != s.filter {
+                s.filter = move f
+                s.gen += 1
+            }
+        },
+    }
+}
+
+priv fn chip_key(i: u64) -> str { "f${i}" }
+
+priv fn draw_card(p: Project, show: bool, gen: u64, mut v: web.View<Msg>) {
+    v.el("article") { v =>
+        v.class("card")
+        if p.feature { v.class("feature") }
+        if !show {
+            v.class("is-out")
+            v.attr("hidden", "")
+        } else if gen > 0 {
+            v.class(if gen % 2 == 0 { "in-a" } else { "in-b" })
+        }
+        v.p(class: "card-kicker") { v => v.text(p.kicker) }
+        v.h3 { v =>
+            v.text(p.title)
+            if !p.title_em.is_empty() {
+                v.text(" ")
+                v.em { v => v.text(p.title_em) }
+            }
+        }
+        v.el("details", class: "writeup") { v =>
+            v.attr("open", "")
+            v.el("summary") { v => v.text("Write-up") }
+            v.p { v => v.text(p.body) }
+        }
+        v.p(class: "chips") { v =>
+            for c in 0..p.chips.len() {
+                v.span { v => v.text(p.chips[c]) }
+            }
+        }
+        if !p.link.is_empty() {
+            v.link(p.link, class: "link") { v =>
+                v.attr("target", "_blank")
+                v.attr("rel", "noopener")
+                v.text("View code ↗")
+            }
+        }
+        if !p.note.is_empty() {
+            v.p(class: "private") { v => v.text(p.note) }
+        }
+    }
+}
+
+pub fn draw(s: State, mut v: web.View<Msg>) {
+    let fs = filters()
+    v.div(class: "filters", role: "toolbar", label: "Filter projects by skill") { v =>
+        for i in 0..fs.len() {
+            let f = fs[i].clone()
+            let on = f == s.filter
+            let n = count_for(f)
+            let k = chip_key(i)
+            v.el("button", key: k) { v =>
+                v.attr("type", "button")
+                v.class("filter")
+                if on { v.class("is-on") }
+                v.attr("aria-pressed", if on { "true" } else { "false" })
+                v.on_click(.Pick(f.clone()))
+                v.text(f)
+                v.span(class: "filter-n") { v => v.text("${n}") }
+            }
+        }
+    }
+    v.p(class: "filter-status", role: "status") { v =>
+        let n = count_for(s.filter)
+        if s.filter == "All" {
+            v.text("Showing all ${n} projects")
+        } else {
+            v.text("Showing ${n} of ${projects().len()} · ${s.filter}")
+        }
+    }
+    v.div(class: "projects") { v =>
+        let ps = projects()
+        for i in 0..ps.len() {
+            draw_card(ps[i], matches(ps[i], s.filter), s.gen, mut v)
+        }
+    }
+}
+
+pub fn app() -> web.App<State, Msg> {
+    web.App.new("projects", draw, on)
+}

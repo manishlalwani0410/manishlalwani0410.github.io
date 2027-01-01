@@ -1,0 +1,145 @@
+/// Blog index, the first post, and the 404 page — same URLs and meta as the hand-written originals.
+namespace portfolio
+
+priv fn blog_nav(index: bool) -> Vec<NavLink> {
+    [
+        NavLink { href: "../#about", text: "About" },
+        NavLink { href: "../#projects", text: "Projects" },
+        NavLink { href: "../#opensource", text: "Open source" },
+        NavLink { href: "./", text: "Blog", current: index },
+        NavLink { href: "../#contact", text: "Contact" },
+    ]
+}
+
+pub fn add_blog_index(mut site: web.build.Site, a: Assets) {
+    let desc = "Notes on data engineering, open source and the small habits that keep pipelines honest."
+    let head = head(Meta {
+        title: "Blog — Manish Kumar Lalwani",
+        description: desc.clone(),
+        og_title: "Blog — Manish Kumar Lalwani",
+        og_description: desc,
+    }, a)
+    site.add_page("/blog/", head) { v =>
+        skip(mut v)
+        nav("../", "Site", blog_nav(true), "../#contact", mut v)
+        v.main(id: "main") { v =>
+            v.section(class: "section reveal") { v =>
+                v.p(class: "sec") { v => v.text("// BLOG") }
+                v.h2 { v => v.text("Notes") }
+                v.p(class: "sub") { v => v.text("Data engineering, open source, and the small habits that keep pipelines honest.") }
+                v.ul(class: "posts") { v =>
+                    v.li { v =>
+                        v.link("first-apache-pr.html") { v =>
+                            v.el("time") { v =>
+                                v.attr("datetime", "2026-12-27")
+                                v.text("27 DEC 2026")
+                            }
+                            v.h3 { v => v.text("My first PR to an Apache project") }
+                            v.p { v => v.text("I nearly took an issue that had just been given to someone else. Asking first is how it got merged.") }
+                        }
+                    }
+                }
+            }
+        }
+        footer({ v => v.span { v => v.text("Built in Blood with blood-web · hosted on GitHub Pages") } }, mut v)
+    }
+}
+
+pub fn add_first_post(mut site: web.build.Site, a: Assets) {
+    let url = "https://manishlalwani0410.github.io/blog/first-apache-pr.html"
+    let head = head(Meta {
+        title: "My first PR to an Apache project — Manish Kumar Lalwani",
+        description: "I nearly took an issue that had just been given to someone else. Asking first is how my first Apache Hudi PR got merged.",
+        canonical: url.clone(),
+        author: "Manish Kumar Lalwani",
+        og_type: "article",
+        og_title: "My first PR to an Apache project",
+        og_description: "I nearly took an issue that had just been given to someone else. Asking first is how it got merged.",
+        og_url: url,
+        published: "2026-12-27",
+    }, a)
+    site.add_page("/blog/first-apache-pr.html", head) { v =>
+        skip(mut v)
+        nav("../", "Site", blog_nav(false), "../#contact", mut v)
+        v.main(id: "main") { v =>
+            v.el("article", class: "post") { v =>
+                v.p(class: "sec") { v => v.text("// BLOG · OPEN SOURCE") }
+                v.h1 { v => v.text("My first PR to an Apache project") }
+                v.p(class: "post-meta") { v =>
+                    v.el("time") { v =>
+                        v.attr("datetime", "2026-12-27")
+                        v.text("27 December 2026")
+                    }
+                    v.text(" · 4 min read")
+                }
+                v.div(class: "post-body") { v => post_body(mut v) }
+            }
+        }
+        footer({ v => v.link("./") { v => v.text("← All posts") } }, mut v)
+    }
+}
+
+priv fn post_body(mut v: web.View<()>) {
+    para("My first pull request to an Apache project is a small one. It moves one function, and two things it depends on, from one module to another in Apache Hudi's Rust library. Nothing behaves differently afterwards. That was the point.", mut v)
+    para("I almost didn't get to open it.", mut v)
+    v.h2 { v => v.text("The issue") }
+    para("Hudi is a table format for data lakes, the kind of thing that sits under the pipelines I build at work. Its Rust implementation, `hudi-rs`, had an issue labelled ~good first issue~: a checklist of items that lived in the wrong module. One of them was a validation function for complex key generators. It was used by the `keygen` module but defined under `write`, so a lower layer depended on a higher one. The fix was to move it.", mut v)
+    para("Nobody had commented on the issue. I made the change, got it to build, and ran the tests. That last part took longer than the change itself. Hudi depends on RocksDB, a C++ library, and getting it to compile on Windows meant a Rust toolchain, a MinGW compiler and libclang. Even then, 118 tests failed on my machine. They failed on an untouched copy of `main` too. They were Windows problems with paths and time zones, not my change.", mut v)
+    v.h2 { v => v.text("Then I read the thread again") }
+    para("Before opening the PR, I went back to the issue. In the hour I'd spent on the build, another contributor had asked to work on it, and the maintainer had already replied: ~\"it's yours.\"~", mut v)
+    para("I had a working branch, and I had no right to open it.", mut v)
+    para("Opening it anyway would have been easy, and it would have been wrong. In open source, an issue someone has asked for is theirs, even if your code is ready first. Racing them for it is a quick way to become someone maintainers would rather not work with.", mut v)
+    para("So I wrote a comment instead. I said I'd missed the assignment, linked the branch, and told the other contributor to go ahead if they wanted that item, and to reuse my code if it helped. I offered to open a PR for that one row only if both of them were fine with it.", mut v)
+    v.h2 { v => v.text("What happened") }
+    para("The maintainer replied within the hour. The issue was meant to be one PR per row, so there was room for both of us. He asked the other contributor if they minded. They didn't, and said they'd take the remaining rows. Then: ~\"please go ahead and open the PR for row 3.\"~", mut v)
+    para("I opened it. Hudi's CI ran all 21 checks on Linux and every one passed, including the tests that fail on my laptop. Overnight it was approved and merged with a short note: ~\"Thanks for your first contribution! LGTM.\"~", mut v)
+    v.h2 { v => v.text("What I'm keeping from it") }
+    v.ul { v =>
+        v.li { v => rich("*Read the thread again right before you open.* An issue can change hands while you're busy compiling.", mut v) }
+        v.li { v => rich("*Ask, don't race.* A short, honest comment cost me nothing and made the maintainer's decision easy.", mut v) }
+        v.li { v => rich("*Separate your failures from the environment's.* Run the tests on unchanged `main` too. If they fail the same way, say so in the PR, and let CI on the project's real platform have the final word.", mut v) }
+        v.li { v => rich("*Small is fine.* A move with no behaviour change is a real contribution. It's also the easiest kind of first PR for a maintainer to say yes to.", mut v) }
+    }
+    para("I used an AI coding assistant while working on this. It helped me find my way around the codebase and get the build working on Windows. I checked the change myself, and the comment and the PR were mine to send. Most projects now ask contributors to say when they've used one, and I think that's right.", mut v)
+    v.el("blockquote") { v => v.text("The change itself was small. The habit is what I'll keep: notice the small thing, say it plainly, come back tomorrow and do it again.") }
+    v.p(class: "post-end") { v =>
+        v.text("The PR is ")
+        v.link("https://github.com/apache/hudi-rs/pull/1660") { v => v.text("apache/hudi-rs #1660") }
+        v.text(", and the conversation that led to it is on ")
+        v.link("https://github.com/apache/hudi-rs/issues/1632") { v => v.text("issue #1632") }
+        v.text(". More of my open-source work is on ")
+        v.link("https://github.com/manishlalwani0410") { v => v.text("GitHub") }
+        v.text(".")
+    }
+}
+
+pub fn add_not_found(mut site: web.build.Site, a: Assets) {
+    let head = head(Meta {
+        title: "Not found — Manish Kumar Lalwani",
+        description: "This page doesn't exist.",
+        og_title: "Not found — Manish Kumar Lalwani",
+        og_description: "This page doesn't exist.",
+        noindex: true,
+    }, a)
+    site.add_page("/404.html", head, in_sitemap: false) { v =>
+        skip(mut v)
+        nav("/", "Site", [
+            NavLink { href: "/#about", text: "About" },
+            NavLink { href: "/#projects", text: "Projects" },
+            NavLink { href: "/blog/", text: "Blog" },
+            NavLink { href: "/#contact", text: "Contact" },
+        ], "/#contact", mut v)
+        v.main(id: "main") { v =>
+            v.section(class: "section") { v =>
+                v.p(class: "sec") { v => v.text("// 404 · NOT_FOUND") }
+                v.h2 { v => v.text("Nothing at this path.") }
+                v.p(class: "sub") { v => v.text("The link may be old, or the page moved. Everything is still reachable from the home page.") }
+                v.div(class: "cta") { v =>
+                    v.link("/", class: "btn primary") { v => v.text("Go home →") }
+                    v.link("/blog/", class: "btn") { v => v.text("Read the blog") }
+                }
+            }
+        }
+        footer({ v => v.span { v => v.text("Built in Blood with blood-web · hosted on GitHub Pages") } }, mut v)
+    }
+}

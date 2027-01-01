@@ -1,0 +1,129 @@
+/// Shared page chrome for the portfolio: `<head>`, nav, theme switch and footer.
+namespace portfolio
+
+pub struct Assets {
+    pub css: str
+    /// Scroll reveal + impact count-up (plain JS, no WASM).
+    pub js: str
+    pub wasm: str
+}
+
+pub struct Meta {
+    pub title: str
+    pub description: str
+    pub canonical: str = ""
+    pub og_title: str
+    pub og_description: str
+    pub og_type: str = ""
+    pub og_url: str = ""
+    pub author: str = ""
+    pub published: str = ""
+    pub noindex: bool = false
+}
+
+priv const FONTS: str = "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+
+/// Applies a remembered theme before first paint (blood-tap restores it only after paint).
+priv const THEME_BOOT: str = "try{var t=localStorage.getItem(\"bw:data-theme\");if(t===\"light\"||t===\"dark\")document.documentElement.setAttribute(\"data-theme\",t)}catch(e){}"
+
+/// Open Graph tags use `property=`, matching the pages Medium and social cards already index.
+priv fn prop(name: str, content: str) -> web.Head.Tag {
+    web.Head.Tag { kind: "meta", attrs: [("property", name.clone()), ("content", content.clone())], body: "" }
+}
+
+pub fn head(m: Meta, a: Assets) -> web.Head {
+    let more: Vec<web.Head.Tag> = []
+    if !m.author.is_empty() { more.push(web.Head.Tag.meta("author", m.author)) }
+    if !m.og_type.is_empty() { more.push(prop("og:type", m.og_type)) }
+    more.push(prop("og:title", m.og_title))
+    more.push(prop("og:description", m.og_description))
+    if !m.og_url.is_empty() { more.push(prop("og:url", m.og_url)) }
+    if !m.published.is_empty() { more.push(prop("article:published_time", m.published)) }
+    more.push(web.Head.Tag.link("preconnect", "https://fonts.googleapis.com"))
+    more.push(web.Head.Tag.attr(web.Head.Tag.link("preconnect", "https://fonts.gstatic.com"), "crossorigin", ""))
+    more.push(web.Head.Tag { kind: "script", attrs: [], body: THEME_BOOT })
+    more.push(web.Head.Tag { kind: "noscript", attrs: [], body: "<style>[data-bw-panel-group][hidden]{display:block!important}.reveal{opacity:1!important;transform:none!important}.tabs,.filters,.filter-status,.carousel-bar,.copy,.term-wrap{display:none!important}</style>" })
+    more.push(web.Head.Tag.script(a.js, true))
+    web.Head {
+        title: m.title,
+        description: m.description,
+        canonical: m.canonical,
+        icons: web.Icons { svg: "/favicon.svg" },
+        color_scheme: "dark light",
+        theme_color: "#07090d",
+        styles: [FONTS, a.css.clone()],
+        noindex: m.noindex,
+        more: move more,
+    }
+}
+
+pub fn ext(href: str, cls: str, mut v: web.View<()>, body: (mut web.View<()>) -> ()) {
+    v.link(href, class: cls) { v =>
+        v.attr("target", "_blank")
+        v.attr("rel", "noopener")
+        body(mut v)
+    }
+}
+
+pub fn ext_text(href: str, cls: str, text: str, mut v: web.View<()>) {
+    ext(href, cls, mut v) { v => v.text(text) }
+}
+
+priv fn theme_switch(mut v: web.View<()>) {
+    v.div(class: "theme", role: "group", label: "Colour theme") { v =>
+        v.tap_button(.DocAttr { name: "data-theme", value: "dark", remember: true }, class: "theme-btn theme-dark", label: "Dark theme") { v =>
+            v.text("◐ Dark")
+        }
+        v.tap_button(.DocAttr { name: "data-theme", value: "light", remember: true }, class: "theme-btn theme-light", label: "Light theme") { v =>
+            v.text("◑ Light")
+        }
+    }
+}
+
+pub struct NavLink {
+    pub href: str
+    pub text: str
+    pub current: bool = false
+}
+
+pub fn nav(home: str, nav_label: str, links: Vec<NavLink>, contact: str, mut v: web.View<()>) {
+    v.header(class: "nav", id: "top") { v =>
+        v.link(home, class: "logo", label: "Home") { v =>
+            v.text("ML")
+            v.span { v => v.text(".") }
+        }
+        v.nav(label: nav_label) { v =>
+            for i in 0..links.len() {
+                let l = links[i]
+                v.link(l.href) { v =>
+                    if l.current { v.attr("aria-current", "page") }
+                    v.text(l.text)
+                }
+            }
+        }
+        theme_switch(mut v)
+        v.link(contact, class: "status") { v =>
+            v.el("i", decorative: true) { _ => }
+            v.text("Open to talk")
+        }
+    }
+}
+
+pub fn footer(middle: (mut web.View<()>) -> (), mut v: web.View<()>) {
+    v.footer(class: "foot") { v =>
+        v.div(class: "foot-row") { v =>
+            v.span { v =>
+                v.text("© ")
+                v.span(id: "year") { v => v.text("2026") }
+                v.text(" Manish Kumar Lalwani")
+            }
+            middle(mut v)
+            v.link("#top") { v => v.text("Back to top ↑") }
+        }
+        v.p(class: "giant", decorative: true) { v => v.text("MANISH LALWANI") }
+    }
+}
+
+pub fn skip(mut v: web.View<()>) {
+    v.link("#main", class: "skip") { v => v.text("Skip to content") }
+}

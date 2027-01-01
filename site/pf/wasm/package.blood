@@ -1,0 +1,13 @@
+/// wasm32 entry: exports one `bw_call` that serves all three portfolio islands.
+Package {
+    name: "pf.wasm"
+    src: "."
+    entry: "pf.wasm.bw_call"
+    caps: []
+    test_caps: []
+    ffi: Ffi { symbols: ["bw_call"] }
+    deps: [
+        Dep { name: "web" }
+        Dep { name: "pf" }
+    ]
+}

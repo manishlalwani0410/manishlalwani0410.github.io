@@ -1,0 +1,57 @@
+/// Tiny inline markup for prose copied from the old hand-written HTML:
+/// `*bold*`, `` `code` ``, `~em~`, and `|` for a line break.
+namespace portfolio
+
+priv fn mark_kind(c: u8) -> u8 {
+    if c == 42u8 { 1u8 } else if c == 96u8 { 2u8 } else if c == 126u8 { 3u8 } else if c == 124u8 { 4u8 } else { 0u8 }
+}
+
+priv fn emit(t: str, mode: u8, mut v: web.View<()>) {
+    if t.is_empty() { return }
+    if mode == 1u8 {
+        v.el("b") { v => v.text(t) }
+    } else if mode == 2u8 {
+        v.code { v => v.text(t) }
+    } else if mode == 3u8 {
+        v.em { v => v.text(t) }
+    } else {
+        v.text(t)
+    }
+}
+
+pub fn rich(s: str, mut v: web.View<()>) {
+    let start = 0u64
+    let mode = 0u8
+    for i in 0..s.len() {
+        let k = mark_kind(s.byte(i))
+        if k != 0u8 {
+            emit(s[start..i].clone(), mode, mut v)
+            if k == 4u8 {
+                v.el("br") { _ => }
+            } else if mode == k {
+                mode = 0u8
+            } else {
+                mode = k
+            }
+            start = i + 1
+        }
+    }
+    emit(s[start..s.len()].clone(), mode, mut v)
+}
+
+/// `<p>` with inline markup.
+pub fn para(s: str, mut v: web.View<()>) {
+    v.p { v => rich(s, mut v) }
+}
+
+pub fn para_c(cls: str, s: str, mut v: web.View<()>) {
+    v.p(class: cls) { v => rich(s, mut v) }
+}
+
+pub fn chips(items: Vec<str>, mut v: web.View<()>) {
+    v.p(class: "chips") { v =>
+        for i in 0..items.len() {
+            v.span { v => v.text(items[i]) }
+        }
+    }
+}

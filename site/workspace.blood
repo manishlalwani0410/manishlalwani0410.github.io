@@ -1,0 +1,17 @@
+// Portfolio site workspace. blood-web is checked out at a pinned rev into .blood-web/ by build.sh.
+Workspace {
+    toolchain: "0.0.30"
+    members: [
+        ".blood-web/pkg/web",
+        ".blood-web/pkg/web/runtime",
+        ".blood-web/pkg/web/build",
+        "pf",
+        "pf/wasm",
+        "builder",
+    ]
+    default: [
+        "pf",
+        "pf/wasm",
+        "builder",
+    ]
+}

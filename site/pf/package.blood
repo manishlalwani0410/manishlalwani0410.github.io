@@ -1,0 +1,10 @@
+/// Pure portfolio islands (terminal, project filter, verse carousel) shared by SSR and wasm.
+Package {
+    name: "pf"
+    src: "."
+    caps: []
+    test_caps: []
+    deps: [
+        Dep { name: "web" }
+    ]
+}
