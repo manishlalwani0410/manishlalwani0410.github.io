@@ -117,7 +117,7 @@ pub fn add_blood_post(mut site: web.build.Site, a: Assets) {
                         v.attr("datetime", "2027-01-01")
                         v.text("1 January 2027")
                     }
-                    v.text(" · 7 min read")
+                    v.text(" · 8 min read")
                 }
                 v.div(class: "post-body") { v => blood_body(mut v) }
             }
@@ -218,6 +218,15 @@ priv fn blood_body(mut v: web.View<()>) {
         v.link("https://manishlalwani0410.github.io/") { v => v.text("manishlalwani0410.github.io") }
         v.text(".")
     }
+    v.h2 { v => v.text("It runs on Mumbai time") }
+    para("After it went live, I gave the game a real clock. When the page loads, it reads the time and converts it to Mumbai time, UTC+05:30. What you get depends on when you visit:", mut v)
+    v.ul { v =>
+        v.li { v => rich("*Weekdays, 9 AM to 5 PM:* the office, with the full curse game. The wall clock now moves too. It starts at 9:00 AM, jumps 75 minutes with every fragment you find, rewinds to 9:00 when the loop resets you, and reads 5:47 PM on the rooftop.", mut v) }
+        v.li { v => rich("*Weekdays, any other hour:* you're on the way home, in one of five short commute mini-games. You can queue at the ticket counter for a Churchgate ⇄ Virar ticket, run for the local train, climb the station stairs against the crowd, wait at the auto stand while drivers say \"nahi jayega\", or tap in at the metro gate.", mut v) }
+        v.li { v => rich("*Weekends:* a random day out. There are six Mumbai spots, from the Gateway of India to Marine Drive at sunset, and six getaways, from Lonavala (with cutting chai) to Goa, Rishikesh and the Kerala backwaters.", mut v) }
+    }
+    para("A recruiter opening the site at 11 PM shouldn't have to wait for the morning, so there's an Office · Commute · Weekend switch in the top bar and a \"Go to office\" link on every away scene. The scene picker is plain Blood with tests on the edges, like 8:59:59 AM being the commute, 9:00 AM the office, and Friday 11:59 PM versus Saturday midnight.", mut v)
+    para("All of it, including five mini-games and twelve places drawn in CSS pixels, took the game's WebAssembly from 194 KB to 239 KB.", mut v)
     v.h2 { v => v.text("What I'm keeping from it") }
     v.ul { v =>
         v.li { v => rich("*Pin everything when the ground is moving.* The toolchain version, the framework commit and the CI actions. Early projects are exciting; surprise upgrades are not.", mut v) }
