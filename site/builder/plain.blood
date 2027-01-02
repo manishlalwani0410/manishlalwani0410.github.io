@@ -3,13 +3,20 @@
 /// The home page's `<noscript>` reuses it. Tier 1 at most: real text, no WebAssembly.
 namespace portfolio
 
-priv fn sec_head(id: str, kicker: str, h: str, sub: str, mut v: web.View<()>) {
-    v.p(class: "kicker") { v => v.text(kicker) }
+priv struct Head {
+    id: str
+    kicker: str
+    h: str
+    sub: str
+}
+
+priv fn sec_head(s: Head, mut v: web.View<()>) {
+    v.p(class: "kicker") { v => v.text(s.kicker) }
     v.h2 { v =>
-        v.attr("id", id)
-        v.text(h)
+        v.attr("id", s.id)
+        v.text(s.h)
     }
-    if !sub.is_empty() { v.p(class: "sub") { v => v.text(sub) } }
+    if !s.sub.is_empty() { v.p(class: "sub") { v => v.text(s.sub) } }
 }
 
 priv fn stat_bar(name: str, cls: str, pct: u64, label: str, mut v: web.View<()>) {
@@ -56,7 +63,7 @@ priv fn plain_hero(mut v: web.View<()>) {
 
 priv fn plain_about(mut v: web.View<()>) {
     v.section(class: "pl-sec") { v =>
-        sec_head("about", "01 · PROFILE", "Character bio", "Engineer profile & philosophy", mut v)
+        sec_head(Head { id: "about", kicker: "01 · PROFILE", h: "Character bio", sub: "Engineer profile & philosophy" }, mut v)
         v.div(class: "dlgbox") { v =>
             let ps = pf.content.about()
             for i in 0..ps.len() { para(ps[i], mut v) }
@@ -78,7 +85,7 @@ priv fn plain_about(mut v: web.View<()>) {
 
 priv fn plain_experience(mut v: web.View<()>) {
     v.section(class: "pl-sec") { v =>
-        sec_head("experience", "02 · EXPERIENCE", "Quest log", "Where I'm building", mut v)
+        sec_head(Head { id: "experience", kicker: "02 · EXPERIENCE", h: "Quest log", sub: "Where I'm building" }, mut v)
         let js = pf.content.jobs()
         for i in 0..js.len() {
             let j = js[i]
@@ -106,7 +113,7 @@ priv fn badge_title(i: u64) -> str {
 
 priv fn plain_impact(mut v: web.View<()>) {
     v.section(class: "pl-sec") { v =>
-        sec_head("impact", "03 · IMPACT", "Achievements unlocked", "Numbers that moved", mut v)
+        sec_head(Head { id: "impact", kicker: "03 · IMPACT", h: "Achievements unlocked", sub: "Numbers that moved" }, mut v)
         v.ul(class: "metrics badges") { v =>
             let ms = pf.content.metrics()
             for i in 0..ms.len() {
@@ -138,7 +145,7 @@ priv fn rarity(kicker: str) -> str {
 
 priv fn plain_projects(mut v: web.View<()>) {
     v.section(class: "pl-sec") { v =>
-        sec_head("projects", "04 · PROJECTS", "Inventory", "Flagship builds", mut v)
+        sec_head(Head { id: "projects", kicker: "04 · PROJECTS", h: "Inventory", sub: "Flagship builds" }, mut v)
         v.div(class: "cards inv") { v =>
             let ps = pf.content.projects()
             for i in 0..ps.len() {
@@ -169,7 +176,7 @@ priv fn plain_projects(mut v: web.View<()>) {
 
 priv fn plain_oss(mut v: web.View<()>) {
     v.section(class: "pl-sec") { v =>
-        sec_head("opensource", "05 · OPEN SOURCE", "Guild badges", "Open source", mut v)
+        sec_head(Head { id: "opensource", kicker: "05 · OPEN SOURCE", h: "Guild badges", sub: "Open source" }, mut v)
         v.p { v => v.text(pf.content.OSS_SUB) }
         v.ul(class: "guilds") { v =>
             let ls = pf.content.open_source()
@@ -191,7 +198,7 @@ priv fn plain_oss(mut v: web.View<()>) {
 
 priv fn plain_skills(mut v: web.View<()>) {
     v.section(class: "pl-sec") { v =>
-        sec_head("skills", "06 · SKILLS", "Skill tree", "Toolbox", mut v)
+        sec_head(Head { id: "skills", kicker: "06 · SKILLS", h: "Skill tree", sub: "Toolbox" }, mut v)
         v.div(class: "skills tree") { v =>
             let gs = pf.content.skills()
             for i in 0..gs.len() {
@@ -209,7 +216,7 @@ priv fn plain_skills(mut v: web.View<()>) {
 
 priv fn plain_verses(mut v: web.View<()>) {
     v.section(class: "pl-sec") { v =>
-        sec_head("writing", "07 · OFF THE CLOCK", "Spellbook", "Off the clock", mut v)
+        sec_head(Head { id: "writing", kicker: "07 · OFF THE CLOCK", h: "Spellbook", sub: "Off the clock" }, mut v)
         v.p { v => v.text("${pf.content.VERSES_SUB} A few lines:") }
         v.div(class: "verses spells") { v =>
             let vs = pf.content.verses()
@@ -228,7 +235,7 @@ priv fn plain_verses(mut v: web.View<()>) {
 
 priv fn plain_blog(mut v: web.View<()>) {
     v.section(class: "pl-sec") { v =>
-        sec_head("blog", "08 · BLOG", "Quest board", "Notes", mut v)
+        sec_head(Head { id: "blog", kicker: "08 · BLOG", h: "Quest board", sub: "Notes" }, mut v)
         post_list(mut v)
     }
 }
@@ -253,7 +260,7 @@ pub fn post_list(mut v: web.View<()>) {
 
 priv fn plain_contact(mut v: web.View<()>) {
     v.section(class: "pl-sec contact arcade") { v =>
-        sec_head("contact", "09 · CONTACT", "Let's build something reliable.", "", mut v)
+        sec_head(Head { id: "contact", kicker: "09 · CONTACT", h: "Let's build something reliable.", sub: "" }, mut v)
         v.p(class: "cont") { v =>
             v.attr("aria-hidden", "true")
             v.text("CONTINUE?")
