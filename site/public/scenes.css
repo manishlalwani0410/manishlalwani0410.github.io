@@ -5,14 +5,19 @@
 .scene-switch { display: flex; gap: 6px; flex-wrap: wrap; }
 .scene-switch .chip { font-size: .72rem; padding: 3px 8px; }
 
-.room-away { background: #1a1430; }
+/* A little shorter than the office so room + panel + banner fit a 900px screen and Space can't scroll it. */
+.game.is-away { min-height: calc(100svh - 24px); }
+.room-away { background: #1a1430; height: calc(var(--rh) - 64px); }
+/* Spot signs are short; lift their label above the player's head. */
+.room-spot .obj { z-index: 2; }
+.room-spot .tag { bottom: calc(100% + 6 * var(--px)); }
 .room-away > span { position: absolute; display: block; pointer-events: none; }
 .room-away .pc { z-index: 3; }
 .room-away .prompt { z-index: 4; }
 
 .away-panel { background: #0d0a16; box-shadow: 0 0 0 3px var(--line); padding: 12px 16px; }
 .away-panel h2 { margin: 2px 0 6px; color: var(--acc); font-size: 1.15rem; }
-.away-panel p { margin: 6px 0; max-width: 76ch; }
+.away-panel p { margin: 6px 0; max-width: 100ch; }
 .away-panel .kicker { color: var(--dim); font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; }
 .cg-stat { color: var(--acc2); font-weight: 700; }
 .cg-note { color: var(--dim); min-height: 1.4em; }
