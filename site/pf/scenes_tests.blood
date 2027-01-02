@@ -1,0 +1,227 @@
+/// Rule tests for the Mumbai-time scenes: IST clock, scene boundaries, seeded picks,
+/// the office wall clock, and each commute mini-game's win and lose paths.
+namespace pf
+
+// Friday 2027-01-01 00:00:00 IST, in epoch seconds.
+priv const FRI: i64 = 1798741800i64
+
+priv fn at(sec: i64) -> i64 { (FRI + sec) * 1000i64 }
+
+test "IST conversion and weekday" {
+    assert pf.clock.weekday(at(0i64)) == 4u64
+    assert pf.clock.minute_of_day(at(0i64)) == 0u64
+    assert pf.clock.mumbai(at(23i64 * 3600i64 + 4i64 * 60i64)) == "Mumbai · 11:04 PM IST · Fri"
+    assert pf.clock.mumbai(at(9i64 * 3600i64 + 5i64 * 60i64)) == "Mumbai · 9:05 AM IST · Fri"
+    assert pf.clock.mumbai(at(12i64 * 3600i64)) == "Mumbai · 12:00 PM IST · Fri"
+    // UTC midnight on Friday is 5:30 AM IST.
+    assert pf.clock.hm(pf.clock.minute_of_day(at(19800i64))) == "5:30 AM"
+    assert pf.clock.weekday(at(86400i64)) == 5u64
+    assert pf.clock.weekday(at(3i64 * 86400i64)) == 0u64
+}
+
+test "scene boundaries on Mumbai time" {
+    assert pf.clock.scene_at(at(32399i64)) == pf.clock.COMMUTE
+    assert pf.clock.scene_at(at(32400i64)) == pf.clock.OFFICE
+    assert pf.clock.scene_at(at(61199i64)) == pf.clock.OFFICE
+    assert pf.clock.scene_at(at(61200i64)) == pf.clock.COMMUTE
+    assert pf.clock.scene_at(at(86399i64)) == pf.clock.COMMUTE
+    assert pf.clock.scene_at(at(86400i64)) == pf.clock.WEEKEND
+    assert pf.clock.scene_at(at(3i64 * 86400i64 - 1i64)) == pf.clock.WEEKEND
+    assert pf.clock.scene_at(at(3i64 * 86400i64)) == pf.clock.COMMUTE
+    assert pf.clock.scene_at(at(3i64 * 86400i64 + 32400i64)) == pf.clock.OFFICE
+}
+
+test "query params and now parsing" {
+    let q = "?scene=weekend&commute=3&spot=goa&now=1798774200"
+    assert pf.clock.param(q, "scene") == "weekend"
+    assert pf.clock.param(q, "spot") == "goa"
+    assert pf.clock.param(q, "nope") == ""
+    assert pf.clock.parse_now(pf.clock.param(q, "now")) == 1798774200000i64
+    assert pf.clock.parse_now("1798774200000") == 1798774200000i64
+    assert pf.clock.parse_now("abc") == -1i64
+    assert pf.clock.scene_param("commute", pf.clock.OFFICE) == pf.clock.COMMUTE
+    assert pf.clock.scene_param("bogus", pf.clock.WEEKEND) == pf.clock.WEEKEND
+    assert pf.weekend.find("sea-link", 0u64) == 3u64
+    assert pf.weekend.find("mars", 7u64) == 7u64
+}
+
+test "seeded pick is stable, in range and covers every option" {
+    assert pf.clock.pick(12345u64, 5u64) == pf.clock.pick(12345u64, 5u64)
+    let seen = Vec.filled(12u64, false)
+    for s in 0u64..400u64 {
+        let k = pf.clock.pick(s * 7777u64 + 3u64, 12u64)
+        assert k < 12u64
+        seen[k] = true
+    }
+    for i in 0u64..12u64 { assert seen[i] }
+}
+
+test "office wall clock follows fragments and rewinds with the loop" {
+    assert pf.clock.office_time(0u64, false) == "9:00 AM"
+    assert pf.clock.office_time(1u64, false) == "10:15 AM"
+    assert pf.clock.office_time(3u64, false) == "12:45 PM"
+    assert pf.clock.office_time(4u64, false) == "2:00 PM"
+    assert pf.clock.office_time(6u64, false) == "4:30 PM"
+    assert pf.clock.office_time(6u64, true) == "5:47 PM"
+    let s = pf.game.State {}
+    s.x = pf.game.obj_x(pf.game.MONITOR)
+    pf.game.update(mut s, .Act)
+    pf.game.update(mut s, .Close)
+    pf.game.update(mut s, .Act)
+    pf.game.update(mut s, .Close)
+    assert s.today == 1u64
+    assert pf.scenes.office_clock(s) == "10:15 AM · MONDAY"
+    pf.game.next_loop(mut s)
+    assert s.today == 0u64
+    assert pf.scenes.office_clock(s) == "9:00 AM · MONDAY"
+}
+
+test "boot picks the scene from env time and honours overrides" {
+    let w = pf.scenes.World {}
+    pf.scenes.boot(mut w, web.Env { now_ms: at(32400i64) })
+    assert w.scene == pf.clock.OFFICE
+    assert w.run.kind >= 1u64 && w.run.kind <= 5u64
+    let w2 = pf.scenes.World {}
+    pf.scenes.boot(mut w2, web.Env { now_ms: at(32400i64), query: "?scene=commute&commute=4" })
+    assert w2.scene == pf.clock.COMMUTE
+    assert w2.run.kind == pf.commute.AUTO
+    let w3 = pf.scenes.World {}
+    pf.scenes.boot(mut w3, web.Env { query: "?now=1798828200&spot=jaipur" })
+    assert w3.scene == pf.clock.WEEKEND
+    assert pf.weekend.spot(w3.spot).slug == "jaipur"
+    pf.scenes.update(mut w3, .Minute)
+    assert w3.now_ms == 1798828260000i64
+    pf.scenes.update(mut w3, .Go(pf.clock.OFFICE))
+    let w4 = pf.scenes.World {}
+    pf.scenes.boot(mut w4, web.Env {})
+    assert w4.scene == pf.clock.OFFICE
+    assert !pf.scenes.away(w3)
+}
+
+priv fn play(kind: u64) -> pf.commute.Run {
+    let r = pf.commute.start(kind, 42u64)
+    pf.commute.press(mut r)
+    assert r.phase == pf.commute.PLAY
+    r
+}
+
+test "ticket counter: ask six times while open, or lose on three wrong presses" {
+    let r = play(pf.commute.TICKET)
+    for _i in 0..2000 {
+        if r.phase != pf.commute.PLAY { break }
+        if pf.commute.window_open(r) { pf.commute.press(mut r) }
+        pf.commute.tick(mut r)
+    }
+    assert r.phase == pf.commute.WON
+    assert r.miss == 0u64
+    let l = play(pf.commute.TICKET)
+    for _i in 0..200 {
+        if l.phase != pf.commute.PLAY { break }
+        if !pf.commute.window_open(l) { pf.commute.press(mut l) }
+        pf.commute.tick(mut l)
+    }
+    assert l.phase == pf.commute.LOST
+}
+
+test "catch the local: run and sidestep to win, stand still and the train leaves" {
+    let r = play(pf.commute.LOCAL)
+    pf.commute.step(mut r, 1i64)
+    for _i in 0..2000 {
+        if r.phase != pf.commute.PLAY { break }
+        for i in 0..pf.commute.CROWD {
+            let k = pf.commute.commuter_x(r, i) - r.x
+            if k > 0i64 && k < 40i64 { pf.commute.press(mut r) }
+        }
+        pf.commute.tick(mut r)
+    }
+    assert r.phase == pf.commute.WON
+    let l = play(pf.commute.LOCAL)
+    for _i in 0..2000 { pf.commute.tick(mut l) }
+    assert l.phase == pf.commute.LOST
+}
+
+test "station stairs: alternate to climb, same side slips" {
+    let r = pf.commute.start(pf.commute.STAIRS, 1u64)
+    pf.commute.step(mut r, 1i64)
+    pf.commute.step(mut r, 1i64)
+    assert r.note == pf.commute.NOTE_SLIP
+    assert r.hits == 0u64
+    let d = -1i64
+    for _i in 0..600 {
+        if r.phase != pf.commute.PLAY { break }
+        pf.commute.step(mut r, d)
+        d = 0i64 - d
+        pf.commute.tick(mut r)
+        pf.commute.tick(mut r)
+    }
+    assert r.phase == pf.commute.WON
+    let l = pf.commute.start(pf.commute.STAIRS, 1u64)
+    pf.commute.step(mut l, 1i64)
+    for _i in 0..2000 { pf.commute.tick(mut l) }
+    assert l.phase == pf.commute.LOST
+}
+
+test "auto stand: hail the one that stops; refusers cost a strike" {
+    let r = play(pf.commute.AUTO)
+    for _i in 0..2000 {
+        if r.phase != pf.commute.PLAY { break }
+        if pf.commute.auto_waiting(r) { pf.commute.press(mut r) }
+        pf.commute.tick(mut r)
+    }
+    assert r.phase == pf.commute.WON
+    assert pf.commute.auto_stops(r, 9u64)
+    for k in 0u64..4u64 { assert !pf.commute.auto_stops(r, k) }
+    let l = play(pf.commute.AUTO)
+    for _i in 0..2000 {
+        if l.phase != pf.commute.PLAY { break }
+        if !pf.commute.auto_waiting(l) { pf.commute.press(mut l) }
+        pf.commute.tick(mut l)
+    }
+    assert l.phase == pf.commute.LOST
+    assert l.miss == 3u64
+}
+
+test "metro queue: tap on the beat thirty times" {
+    let r = play(pf.commute.METRO)
+    for _i in 0..2000 {
+        if r.phase != pf.commute.PLAY { break }
+        if pf.commute.beat_phase(r) == 0u64 { pf.commute.press(mut r) }
+        pf.commute.tick(mut r)
+    }
+    assert r.phase == pf.commute.WON
+    assert r.hits == pf.commute.METRO_GOAL
+    let l = play(pf.commute.METRO)
+    for _i in 0..2000 {
+        if l.phase != pf.commute.PLAY { break }
+        if pf.commute.beat_phase(l) == 15u64 { pf.commute.press(mut l) }
+        pf.commute.tick(mut l)
+    }
+    assert l.phase == pf.commute.LOST
+    pf.commute.again(mut l)
+    assert l.phase == pf.commute.READY
+    assert l.kind == pf.commute.METRO
+}
+
+test "weekend: walk to the prop and open the postcard" {
+    let s = pf.game.State {}
+    pf.scenes.update(mut s.world, .Go(pf.clock.WEEKEND))
+    pf.game.update(mut s, .Act)
+    assert !s.world.card
+    pf.game.update(mut s, .Walk(1))
+    for _i in 0..200 {
+        if pf.weekend.near(s.world.x) { break }
+        pf.game.update(mut s, .Tick)
+    }
+    pf.game.update(mut s, .Stop(1))
+    assert pf.weekend.near(s.world.x)
+    pf.game.update(mut s, .Act)
+    assert s.world.card
+    pf.game.update(mut s, .Close)
+    assert !s.world.card
+    // Office input is untouched while away.
+    assert s.x == pf.game.SPAWN
+    pf.game.update(mut s, .World(.Go(pf.clock.OFFICE)))
+    pf.game.update(mut s, .Walk(1))
+    pf.game.update(mut s, .Tick)
+    assert s.x > pf.game.SPAWN
+}

@@ -1,0 +1,86 @@
+/// Weekend spots for "9:00 AM": six in Mumbai, six getaways. Each has a backdrop (drawn in
+/// scenes.css from its slug), one interaction and one true fact for the postcard.
+namespace pf.weekend
+
+pub const SPOTS: u64 = 12u64
+pub const START_X: i64 = 200i64
+pub const PROP_X: i64 = 640i64
+pub const REACH: i64 = 70i64
+pub const SPEED: i64 = 9i64
+pub const MIN_X: i64 = 40i64
+pub const MAX_X: i64 = 950i64
+
+pub struct Spot {
+    pub slug: str
+    pub name: str
+    pub mumbai: bool
+    /// Button label and the verb in the prompt.
+    pub act: str
+    pub did: str
+    pub fact: str
+}
+
+pub fn spots() -> Vec<Spot> {
+    [
+        Spot { slug: "gateway", name: "Gateway of India", mumbai: true, act: "Feed the pigeons",
+            did: "A hundred pigeons take off at once and land again two metres away.",
+            fact: "Built to mark King George V and Queen Mary's 1911 visit, it was completed in 1924." },
+        Spot { slug: "marine-drive", name: "Marine Drive at sunset", mumbai: true, act: "Take a photo",
+            did: "Sun on the water, a bhutta seller in frame. Keeper.",
+            fact: "At night its curve of streetlights is nicknamed the Queen's Necklace." },
+        Spot { slug: "juhu", name: "Juhu Beach", mumbai: true, act: "Grab pav bhaji",
+            did: "Extra butter, extra pav. The sea breeze does the rest.",
+            fact: "Juhu's beachfront stalls are famous for pav bhaji and bhel puri." },
+        Spot { slug: "sea-link", name: "Bandra-Worli Sea Link", mumbai: true, act: "Take a photo",
+            did: "Cables lit gold, traffic a red ribbon underneath.",
+            fact: "The cable-stayed bridge opened in 2009 and is about 5.6 km long." },
+        Spot { slug: "elephanta", name: "Elephanta Caves", mumbai: true, act: "Take a photo",
+            did: "The three-headed Shiva, cool in the shade of the rock.",
+            fact: "Its rock-cut cave temples are a UNESCO World Heritage Site." },
+        Spot { slug: "sgnp", name: "Sanjay Gandhi National Park", mumbai: true, act: "Look for a leopard",
+            did: "No leopard. A very confident monkey, though.",
+            fact: "A national park inside city limits, home to the ancient Kanheri Caves." },
+        Spot { slug: "lonavala", name: "Lonavala", mumbai: false, act: "Have cutting chai",
+            did: "Cutting chai in the mist, with a packet of chikki for the road.",
+            fact: "A Sahyadri hill station famous for its chikki." },
+        Spot { slug: "goa", name: "Goa", mumbai: false, act: "Take a photo",
+            did: "Palms, a red scooter, and a sunset that refuses to end.",
+            fact: "Goa is India's smallest state by area." },
+        Spot { slug: "udaipur", name: "Udaipur", mumbai: false, act: "Take a photo",
+            did: "The City Palace, doubled in the still lake.",
+            fact: "The City of Lakes: its City Palace looks over Lake Pichola." },
+        Spot { slug: "rishikesh", name: "Rishikesh", mumbai: false, act: "Sit by the Ganga",
+            did: "Bells from the ghats, cold water on your feet.",
+            fact: "It calls itself the Yoga Capital of the World, on the banks of the Ganga." },
+        Spot { slug: "kerala", name: "Kerala backwaters", mumbai: false, act: "Board the houseboat",
+            did: "The kettuvallam drifts past coconut palms. No signal. Bliss.",
+            fact: "Houseboats called kettuvallam glide through canals and lagoons around Alappuzha." },
+        Spot { slug: "jaipur", name: "Jaipur", mumbai: false, act: "Take a photo",
+            did: "Hawa Mahal in pink morning light.",
+            fact: "The Pink City: Hawa Mahal's facade has 953 small windows." },
+    ]
+}
+
+pub fn spot(i: u64) -> Spot {
+    let ss = spots()
+    ss[i % ss.len()].clone()
+}
+
+/// Index of `slug`, or `fallback`.
+pub fn find(slug: str, fallback: u64) -> u64 {
+    let ss = spots()
+    for i in 0..ss.len() {
+        if ss[i].slug == slug { return i }
+    }
+    fallback
+}
+
+pub fn near(x: i64) -> bool {
+    let d = x - PROP_X
+    d <= REACH && d >= 0i64 - REACH
+}
+
+pub fn walk(x: i64, d: i64) -> i64 {
+    let n = x + SPEED * d
+    if n < MIN_X { MIN_X } else if n > MAX_X { MAX_X } else { n }
+}

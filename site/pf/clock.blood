@@ -1,0 +1,118 @@
+/// Mumbai time for "9:00 AM": converts a UTC epoch to IST (UTC+05:30, no DST) and decides
+/// which scene the visitor lands in. Pure; the island passes in `web.Env.now_ms`.
+namespace pf.clock
+
+pub const OFFICE: u64 = 0u64
+pub const COMMUTE: u64 = 1u64
+pub const WEEKEND: u64 = 2u64
+
+pub const IST_OFFSET_MS: i64 = 19800000i64
+pub const DAY_MS: i64 = 86400000i64
+pub const OPEN_MIN: u64 = 540u64
+pub const CLOSE_MIN: u64 = 1020u64
+pub const FRAGMENT_MIN: u64 = 75u64
+pub const ROOFTOP_MIN: u64 = 1067u64
+
+priv fn floor_div(a: i64, b: i64) -> i64 {
+    let q = a / b
+    if a % b != 0i64 && a < 0i64 { q - 1i64 } else { q }
+}
+
+/// Milliseconds since midnight IST.
+pub fn ist_ms_of_day(utc_ms: i64) -> i64 {
+    let t = utc_ms + IST_OFFSET_MS
+    t - floor_div(t, DAY_MS) * DAY_MS
+}
+
+/// Day of the week in IST, 0 = Monday .. 6 = Sunday (1970-01-01 was a Thursday).
+pub fn weekday(utc_ms: i64) -> u64 {
+    let d = floor_div(utc_ms + IST_OFFSET_MS, DAY_MS)
+    let w = (d + 3i64) % 7i64
+    (if w < 0i64 { w + 7i64 } else { w }).to_u64()
+}
+
+pub fn minute_of_day(utc_ms: i64) -> u64 {
+    (ist_ms_of_day(utc_ms) / 60000i64).to_u64()
+}
+
+/// Mon-Fri 09:00:00-16:59:59 is the office, other weekday hours the commute, Sat/Sun the weekend.
+pub fn scene_at(utc_ms: i64) -> u64 {
+    if weekday(utc_ms) >= 5u64 { return WEEKEND }
+    let m = minute_of_day(utc_ms)
+    if m >= OPEN_MIN && m < CLOSE_MIN { OFFICE } else { COMMUTE }
+}
+
+pub fn day_name(w: u64) -> str {
+    let ds = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    ds[w % 7u64].clone()
+}
+
+/// "9:05 AM" for a minute of the day.
+pub fn hm(min: u64) -> str {
+    let m = min % 1440u64
+    let h = m / 60u64
+    let mm = m % 60u64
+    let h12 = if h % 12u64 == 0u64 { 12u64 } else { h % 12u64 }
+    let pad = if mm < 10u64 { "0" } else { "" }
+    "${h12}:${pad}${mm} ${if h < 12u64 { "AM" } else { "PM" }}"
+}
+
+/// The live HUD line, e.g. "Mumbai · 11:04 PM IST · Fri".
+pub fn mumbai(utc_ms: i64) -> str {
+    "Mumbai · ${hm(minute_of_day(utc_ms))} IST · ${day_name(weekday(utc_ms))}"
+}
+
+/// The office wall clock: 9:00 AM plus 75 minutes per fragment found today, 5:47 PM on the roof.
+pub fn office_min(found_today: u64, ending: bool) -> u64 {
+    if ending { return ROOFTOP_MIN }
+    let n = if found_today > 6u64 { 6u64 } else { found_today }
+    OPEN_MIN + FRAGMENT_MIN * n
+}
+
+pub fn office_time(found_today: u64, ending: bool) -> str {
+    hm(office_min(found_today, ending))
+}
+
+/// Deterministic pick in `0..n` from a seed (multiplicative hash on 32-bit halves, no overflow).
+pub fn pick(seed: u64, n: u64) -> u64 {
+    if n == 0u64 { return 0u64 }
+    let a = (seed ^ (seed >> 32u64)) & 4294967295u64
+    let h = (a * 2654435761u64) & 4294967295u64
+    let b = ((h ^ (h >> 15u64)) * 2246822519u64) & 4294967295u64
+    (b >> 7u64) % n
+}
+
+/// Value of `key` in a URL query like "?scene=office&spot=goa" ("" if absent).
+pub fn param(query: str, key: str) -> str {
+    let q = if query.starts_with("?") { query[1..query.len()].clone() } else { query.clone() }
+    let parts = q.split("&")
+    let want = "${key}="
+    for i in 0..parts.len() {
+        if parts[i].starts_with(want) {
+            return parts[i][want.len()..parts[i].len()].clone()
+        }
+    }
+    ""
+}
+
+/// `?now=` accepts epoch seconds or milliseconds; returns -1 when missing or malformed.
+pub fn parse_now(t: str) -> i64 {
+    if t.is_empty() { return -1i64 }
+    let n = std.num.parse_i64(t) ?? -1i64
+    if n < 0i64 { return -1i64 }
+    if n < 100000000000i64 { n * 1000i64 } else { n }
+}
+
+pub fn scene_slug(k: u64) -> str {
+    if k == OFFICE { "office" } else if k == COMMUTE { "commute" } else { "weekend" }
+}
+
+/// Scene from `?scene=`; `fallback` when absent or unknown.
+pub fn scene_param(t: str, fallback: u64) -> u64 {
+    match t {
+        "office" => OFFICE,
+        "commute" => COMMUTE,
+        "weekend" => WEEKEND,
+        _ => fallback,
+    }
+}

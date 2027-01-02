@@ -45,6 +45,10 @@ pub struct State {
     pub filter: u64 = 0u64
     pub instant: bool = false
     pub copied: bool = false
+    /// Fragments newly found since the clock last rewound (drives the office wall clock).
+    pub today: u64 = 0u64
+    /// Mumbai-time scene state (`pf.scenes`).
+    pub world: pf.scenes.World = pf.scenes.World {}
 }
 
 pub enum Msg {
@@ -61,6 +65,7 @@ pub enum Msg {
     Instant(bool)
     CopyEmail
     Reset
+    World(pf.scenes.Msg)
 }
 
 @derive(Eq, Show, Copy)
@@ -219,6 +224,7 @@ pub fn interact(mut s: State, o: u64) -> Effect {
     s.walk = 0i64
     s.target = 0u64
     if is_fragment(o) {
+        if !has(s, o) { s.today += 1u64 }
         s.got = s.got | bit(o)
         if o == COFFEE { s.xp += 1u64 }
         open(mut s, o)
@@ -243,6 +249,7 @@ pub fn interact(mut s: State, o: u64) -> Effect {
 /// Leaving early: the clock ticks back to 9:00 and Manish wakes at his desk.
 pub fn next_loop(mut s: State) {
     s.loop_n += 1u64
+    s.today = 0u64
     s.glitch = if s.instant { 12u64 } else { GLITCH_TICKS }
     s.x = SPAWN
     s.facing = 1i64
@@ -345,16 +352,20 @@ pub fn decode(mut s: State, t: str) -> bool {
     s.got = parts[1]
     s.xp = parts[2]
     s.ending = parts[3] == 1u64 && complete(s)
+    s.today = if s.loop_n == 1u64 { count(s) } else { 0u64 }
     true
 }
 
 pub fn reset(mut s: State) {
     let instant = s.instant
+    let world = s.world.clone()
     s = State {}
     s.instant = instant
+    s.world = world
 }
 
 pub fn update(mut s: State, move msg: Msg) -> Effect {
+    if pf.scenes.away(s.world) { return pf.scenes.away_update(mut s, move msg) }
     match move msg {
         .Noop => .None,
         .Walk(d) => {
@@ -390,5 +401,6 @@ pub fn update(mut s: State, move msg: Msg) -> Effect {
         },
         .CopyEmail => { s.copied = true; .Copy },
         .Reset => { reset(mut s); .Clear },
+        .World(m) => { pf.scenes.update(mut s.world, move m); .None },
     }
 }
